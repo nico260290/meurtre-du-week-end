@@ -52,30 +52,72 @@ window.MDW = (() => {
     return d.texte + (cfg.details ? `. Détails à glisser dans l'histoire : ${cfg.details}` : '');
   }
 
-  const SCHEMA_BIBLE = `{
+  /* ------------------------------------------------------------------
+     L'écriture se fait en quatre étapes courtes, chacune vérifiée par la page :
+     1. promptIntrigue : l'histoire et la vérité ; 2. promptPlan : qui apprend quoi, et quand ;
+     3. promptFiches (par groupes de 4) : fiches et indices privés ; 4. promptDeroule : actes, indices publics, solution.
+     La page tire elle-même au sort le coupable et le calendrier des indices privés (cadrage).
+  ------------------------------------------------------------------ */
+  const melange = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+
+  /* deux indices privés par joueur, dans deux actes différents, répartis également entre les actes */
+  function cadrage(cfg, deja) {
+    const A = DUREES[cfg.duree].actes, js = cfg.joueurs, prives = {};
+    melange(js).forEach((j, i) => { prives[j.prenom] = [i % A, (i + Math.floor(A / 2)) % A].map(x => x + 1).sort(); });
+    let coupable = null;
+    if (cfg.mode !== 'pnj') {
+      const plusJeune = Math.min(...js.map(j => j.age));
+      const grands = js.filter(j => j.age >= 16), dispo = grands.length > 1 ? grands : js.filter(j => j.age >= 12);
+      const choix = dispo.filter(j => j.age > plusJeune);
+      coupable = melange(choix.length ? choix : dispo)[0]?.prenom || null;
+    }
+    return { coupable, prives, deja: (deja || []).slice(0, 6) };
+  }
+
+  /* petites équipes de 3 ou 4, différentes à chaque acte : on garde le tirage où l'on retrouve le moins souvent les mêmes */
+  function equipes(joueurs, nActes) {
+    const n = joueurs.length; if (n < 8) return [];
+    const k = Math.ceil(n / 4), vus = {}, cle = (a, b) => [a, b].sort().join('|'), r = [];
+    for (let a = 0; a < nActes; a++) {
+      let best = null;
+      for (let e = 0; e < 300; e++) {
+        const g = Array.from({ length: k }, () => []);
+        melange(joueurs).forEach((j, i) => g[i % k].push(j));
+        let cout = 0;
+        for (const eq of g) {
+          if (eq.every(j => j.age < 12)) cout += 5;
+          eq.forEach((x, i) => eq.slice(i + 1).forEach(y => { cout += (vus[cle(x.prenom, y.prenom)] || 0) ** 2; }));
+        }
+        if (!best || cout < best.cout) best = { cout, g };
+      }
+      best.g.forEach(eq => eq.forEach((x, i) => eq.slice(i + 1).forEach(y => { const c = cle(x.prenom, y.prenom); vus[c] = (vus[c] || 0) + 1; })));
+      r.push(best.g.map(eq => eq.map(j => j.prenom)));
+    }
+    return r;
+  }
+
+  const AUTEUR = "Tu es un auteur professionnel de murder parties (jeux d'enquête grandeur nature) : intrigues serrées, personnages savoureux, humour.";
+  const FORMAT = 'FORMAT : réponds UNIQUEMENT par un objet JSON valide et complet (pas de texte autour, pas de bloc de code), avec cette structure :';
+
+  const SCHEMA_INTRIGUE = `{
   "titre": "titre de l'enquête",
   "accroche": "une phrase d'ambiance",
   "cadre": {"lieu": "", "date": "jour et heure fictifs", "occasion": "", "huis_clos": "pourquoi personne ne peut partir ni faire venir la police avant le matin"},
   "victime": {"nom": "", "portrait": "portrait public en 2 phrases", "style_messages": "comment elle écrit ses messages (tics, ponctuation, signature)"},
   "crime": {"nature": "", "decouverte": "qui découvre quoi, où, à quelle heure", "faits_publics": "ce que tout le monde sait au début de l'enquête"},
-  "personnages": [{"joueur": "prénom exact du joueur", "nom": "", "age": 0, "role": "métier ou place dans l'histoire", "lien_victime": "", "secret": "", "soupcon": "pourquoi on peut le soupçonner", "emploi_du_temps": "ses déplacements réels, avec heures", "coupable": false}],
+  "personnages": [{"joueur": "prénom exact du joueur", "nom": "", "age": 0, "role": "métier ou place dans l'histoire", "lien_victime": "", "secret": "", "soupcon": "pourquoi on peut le soupçonner", "emploi_du_temps": "ses déplacements réels, avec heures", "alibi": "ce qui prouve qu'il est innocent, et qui ou quoi le prouve (vide pour le coupable)", "coupable": false}],
   "personnages_non_joues": [{"nom": "", "role": "", "description": ""}],
   "verite": {"coupable": "nom exact du personnage coupable", "mobile": "", "moyen": "", "deroulement": "le crime minute par minute", "dissimulation": "", "version_officielle": "ce que le coupable prétend"},
-  "chronologie": [{"heure": "21h40", "evenement": ""}],
-  "plan_indices": [{"acte": 1, "type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "pour": "public ou prénom exact du joueur", "description": "", "apporte": "ce que l'indice permet de déduire"}],
-  "chaine_de_preuves": [""],
-  "fausses_pistes": [{"personnage": "", "piste": "", "explication": "ce qui l'innocente"}],
-  "accusation": {"moyens": ["", "", "", ""], "moyen_vrai": 0, "mobiles": ["", "", "", ""], "mobile_vrai": 0}
+  "chronologie": [{"heure": "21h40", "evenement": ""}]
 }`;
 
-  function promptBible(cfg) {
-    const ton = TONS[cfg.ton];
-    const du = DUREES[cfg.duree];
-    const n = cfg.joueurs.length;
+  function promptIntrigue(cfg, cad) {
+    const ton = TONS[cfg.ton], du = DUREES[cfg.duree], n = cfg.joueurs.length;
+    const seuls = n >= 9 ? 4 : n >= 6 ? 3 : 2, mobiles = Math.min(n - 1, n >= 9 ? 5 : 3);
     const coupable = cfg.mode === 'pnj'
       ? "Le coupable N'EST PAS un personnage joué : c'est un personnage non joué présent sur les lieux (à lister dans personnages_non_joues avec 1 ou 2 autres figurants). Tous les joueurs sont innocents mais chacun a un secret et détient une pièce du puzzle. Aucun personnage joué n'a coupable à true."
-      : "Le coupable est UN des personnages joués, tenu par un joueur de 12 ans ou plus (de préférence un adulte, jamais le plus jeune). Il sait qu'il est coupable, a une version officielle à défendre, et cette version a des failles. personnages_non_joues peut contenir 0 à 2 figurants (domestique, voisin…) innocents.";
-    return `Tu es un auteur professionnel de murder parties (jeux d'enquête grandeur nature) : intrigues serrées, personnages savoureux, humour. Tu écris une enquête ORIGINALE, sur mesure pour ce groupe, jouée ce soir sans maître du jeu : une application distribue les fiches secrètes et les indices, acte par acte, avec un minuteur.
+      : `Le coupable a été tiré au sort par l'application : c'est le personnage joué par ${cad.coupable}, et personne d'autre. Il sait qu'il est coupable, a une version officielle à défendre, et cette version a des failles. personnages_non_joues peut contenir 0 à 2 figurants (domestique, voisin…) innocents.`;
+    return `${AUTEUR} Tu écris l'INTRIGUE d'une enquête ORIGINALE, sur mesure pour ce groupe, jouée ce soir sans maître du jeu : une application distribue les fiches secrètes et les indices, acte par acte, avec un minuteur. Les indices seront écrits à l'étape suivante, à partir de ton texte.
 
 LE GROUPE (${n} joueurs, un personnage chacun) :
 ${groupe(cfg)}
@@ -84,21 +126,59 @@ PUBLIC ET TON : ${ton.regle}
 DÉCOR : ${decorTxt(cfg)}.
 DURÉE : ${du.actes} actes de ${du.min} minutes environ, puis accusation et révélation.
 COUPABLE : ${coupable}
-
+${cad.deja.length ? `\nDÉJÀ JOUÉ PAR CE GROUPE (invente autre chose : autre objet ou autre crime, autre mobile, autre ruse, autres noms) :\n${cad.deja.map(x => '- ' + x).join('\n')}\n` : ''}
 RÈGLES DE CONCEPTION
 1. Huis clos crédible : personne ne peut partir ni faire venir les secours avant le matin (pas de réseau, ou presque).
 2. La victime est un personnage NON joué, au centre de la soirée (souvent l'hôte). Elle a invité tout le monde : c'est elle qui signera les invitations.
-3. Chaque personnage joué a : un lien fort avec la victime, un secret qu'il veut cacher, une raison apparente d'être suspect, un emploi du temps précis. Tout le monde doit pouvoir être soupçonné.
-4. La solution se trouve par DÉDUCTION : chaque innocent est disculpé par un alibi vérifiable (témoin, photo, message horodaté, relevé) ; le coupable est désigné par une chaîne d'au moins 4 preuves concordantes. Aucune contradiction entre les éléments. Rien ne doit désigner le coupable à lui seul avant le dernier acte : les mobiles peuvent apparaître tôt (plusieurs personnages en ont un), mais la preuve matérielle décisive n'arrive qu'au dernier acte. Le témoignage d'un enfant compte comme les autres s'il est recoupé. Prévois 2 ou 3 fausses pistes solides.
-5. Chronologie maîtresse précise à la minute près autour du crime : les déplacements de tous les personnages.
-6. Indices répartis sur les ${du.actes} actes : l'acte 1 installe la découverte ; chaque acte apporte 2 ou 3 indices publics ; CHAQUE joueur reçoit au moins un indice privé pendant la partie ; la preuve décisive arrive au dernier acte. Les indices sont des documents concrets : SMS, lettre, note manuscrite, rapport, relevé, photo décrite, témoignage, objet. Un indice privé peut aussi être un souvenir du personnage, écrit à la 2e personne.
-7. Personnalisation : le nom de chaque personnage est un clin d'œil au prénom du joueur (Nicolas → Nicodème, Lola → Dolorès). Utilise les traits fournis avec tendresse, jamais de façon blessante. Adapte chaque rôle à l'âge du joueur : un enfant joue un enfant ou un ado, avec un rôle simple et valorisant (souvent un témoin clé) ; un joueur âgé peut jouer un aïeul. Respecte le genre demandé.
-8. Accusation : 4 moyens et 4 mobiles plausibles et courts, dont exactement un vrai de chaque (indique son index de 0 à 3, placé au hasard).
+3. Chaque personnage joué a : un lien fort avec la victime, un secret qu'il veut cacher, une raison apparente d'être suspect, un emploi du temps précis.
+4. Au moins ${mobiles} innocents ont un mobile aussi crédible que celui du coupable, en rapport direct avec le crime.
+5. Alibis. Choisis un créneau court pour le crime. Pendant ce créneau, une partie des innocents est réunie par petits groupes de 2 à 4 qui se couvrent. Mais au moins ${seuls} innocents étaient SEULS et ne peuvent pas le prouver eux-mêmes : une trace ou un témoin inattendu les disculpera plus tard (un relevé, un bruit reconnu, un objet déplacé, une personne qui les a vus sans le dire). Le coupable ne doit donc jamais être « le seul sans alibi ».
+6. Le coupable est trahi par des détails concrets et discrets, que d'autres personnages ont remarqués sans les comprendre (une heure qui ne colle pas, une odeur, une trace, un objet, une habitude, une connaissance qu'il ne devrait pas avoir). Prévois au moins 5 détails, vus par des personnages différents. Pas de preuve toute faite : ni photo ou film du coupable, ni initiales, ni nom, ni aveu écrit.
+7. Chronologie maîtresse précise à la minute près autour du crime : les déplacements de tous les personnages. Aucune heure ne se contredit.
+8. Personnalisation : le nom de chaque personnage est un clin d'œil au prénom du joueur (Nicolas → Nicodème, Lola → Dolorès), et les noms sont tous bien différents. Utilise les traits fournis avec tendresse, jamais de façon blessante. Adapte chaque rôle à l'âge du joueur : un enfant joue un enfant ou un ado, avec un rôle simple et valorisant (souvent un témoin clé) ; un joueur âgé peut jouer un aïeul. Respecte le genre demandé.
 9. Le tableau "personnages" contient exactement ${n} entrées, une par joueur, avec le prénom du joueur recopié à l'identique.
-10. Avant de répondre, vérifie : chaque innocent est disculpé par au moins un indice ; la chaîne de preuves désigne le coupable sans ambiguïté ; aucune heure ne se contredit.
+10. Sois dense : 35 mots au maximum par champ des personnages, 15 à 25 lignes de chronologie. Choisis vite une idée forte et tiens-t'y.
 
-FORMAT : réponds UNIQUEMENT par un objet JSON valide (pas de texte autour, pas de bloc de code), avec cette structure :
-${SCHEMA_BIBLE}`;
+${FORMAT}
+${SCHEMA_INTRIGUE}`;
+  }
+
+  const calendrier = (cfg, cad) => Array.from({ length: DUREES[cfg.duree].actes }, (_, a) =>
+    `- Acte ${a + 1} : ${cfg.joueurs.filter(j => cad.prives[j.prenom].includes(a + 1)).map(j => j.prenom).join(', ') || 'personne'}`).join('\n');
+
+  function promptPlan(cfg, cad, bible) {
+    const du = DUREES[cfg.duree], A = du.actes, n = cfg.joueurs.length;
+    return `${AUTEUR} Voici l'intrigue d'une enquête : c'est la source unique de vérité, ne la contredis jamais.
+<intrigue>
+${JSON.stringify(bible)}
+</intrigue>
+
+Écris le PLAN DES INDICES : qui apprend quoi, et à quel acte. Il y a ${n} joueurs et ${A} actes. Un indice PUBLIC est montré à tous ; un indice PRIVÉ n'est montré qu'à un joueur, qui choisit d'en parler ou non.
+
+INDICES PRIVÉS : ce calendrier est imposé, un indice pour chaque joueur cité, ni plus ni moins (${n * 2} en tout) :
+${calendrier(cfg, cad)}
+
+INDICES PUBLICS : 2 ou 3 par acte.
+
+RÈGLES
+1. Chaque indice privé donne à son joueur quelque chose de neuf et d'utile à dire ce soir : une preuve, un alibi pour quelqu'un d'autre, ou une fausse piste solide. Jamais un simple rappel de sa fiche ou de son propre secret. Il porte de préférence sur UN AUTRE personnage.
+2. Ceux du coupable l'aident à se défendre ou à brouiller les pistes (il apprend qui l'a vu, qui a un secret à cacher).
+3. Acte 1 : la découverte, et des soupçons partagés. Les indices publics visent au moins 3 personnages différents ; aucun ne vise surtout le coupable, et son mobile n'est pas plus visible que ceux des autres.
+4. Milieu de partie : les alibis se confirment un par un, surtout grâce aux indices privés des autres. Au début du dernier acte, au moins 3 personnages doivent encore pouvoir être coupables.
+5. Dernier acte : la preuve décisive est INDIRECTE. C'est un détail concret (une trace, une mesure, une heure, une matière, un objet) qui ne désigne personne à lui seul : on ne comprend de qui il s'agit qu'en le rapprochant d'au moins 2 indices privés détenus par des joueurs différents. Aucun indice public du dernier acte ne donne le nom du coupable, ses initiales, son image ou une description qui suffit à le reconnaître.
+6. La chaîne de preuves compte 5 maillons ou plus, tenus par au moins 4 joueurs différents, et ne laisse aucun doute une fois tout réuni. Chaque innocent est disculpé par au moins un indice, public ou privé.
+7. Varie les documents : SMS, lettre, note, rapport, relevé, photo décrite, témoignage, objet. Un indice privé peut aussi être un souvenir.
+8. Accusation : 4 moyens et 4 mobiles plausibles et courts, dont exactement un vrai de chaque (indique son index de 0 à 3, placé au hasard). Aucun ne se repère à sa longueur ou à ses détails.
+9. Reste bref : 40 mots au maximum par description.
+
+${FORMAT}
+{
+  "plan_indices": [{"acte": 1, "pour": "public ou prénom exact du joueur", "type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "description": "ce que contient l'indice, avec les heures", "apporte": "ce qu'il permet de déduire"}],
+  "chaine_de_preuves": [""],
+  "disculpations": [{"personnage": "", "grace_a": "l'indice qui l'innocente"}],
+  "fausses_pistes": [{"personnage": "", "piste": "", "explication": "ce qui l'innocente"}],
+  "accusation": {"moyens": ["", "", "", ""], "moyen_vrai": 0, "mobiles": ["", "", "", ""], "mobile_vrai": 0}
+}`;
   }
 
   function lecture(age) {
@@ -107,60 +187,73 @@ ${SCHEMA_BIBLE}`;
     return "fiche riche et savoureuse";
   }
 
-  function promptFiches(cfg, bible, joueurs) {
+  const INDICE = `{"type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "titre": "", "auteur": "", "contenu": "le texte complet du document tel qu'on le lit (sauts de ligne avec \\n)", "messages": [{"de": "", "heure": "", "texte": ""}]}`;
+
+  function promptFiches(cfg, cad, bible, plan, joueurs) {
     const ton = TONS[cfg.ton];
     const v = bible.victime || {};
-    return `Tu es un auteur professionnel de murder parties. Voici la bible d'une enquête : c'est la source unique de vérité, ne la contredis jamais.
-<bible>
+    return `${AUTEUR} Voici l'intrigue d'une enquête et le plan de ses indices : c'est la source unique de vérité, ne la contredis jamais.
+<intrigue>
 ${JSON.stringify(bible)}
-</bible>
+</intrigue>
+<plan>
+${JSON.stringify(plan)}
+</plan>
 
 PUBLIC ET TON : ${ton.regle}
 
-Écris les FICHES PERSONNAGES de ces joueurs uniquement :
-${joueurs.map(j => `- ${j.prenom} (${j.age} ans) : ${lecture(j.age)}`).join('\n')}
+Écris les FICHES PERSONNAGES et les INDICES PRIVÉS de ces joueurs uniquement :
+${joueurs.map(j => `- ${j.prenom} (${j.age} ans) : ${lecture(j.age)}. Indices privés aux actes ${cad.prives[j.prenom].join(' et ')}`).join('\n')}
 
 Pour chacun :
-- "invitation" : message d'invitation envoyé avant la soirée par ${v.nom || 'la victime'}, dans son style (${v.style_messages || 'à ta guise'}) : nom du personnage, qui il est, tenue demandée, accessoire à apporter, une pique d'humour. 50 à 120 mots. Aucun indice sur le crime, aucun secret, rien qui annonce le drame.
+- "invitation" : message d'invitation envoyé avant la soirée par ${v.nom || 'la victime'}, dans son style (${v.style_messages || 'à ta guise'}) : nom du personnage, qui il est, tenue demandée, accessoire à apporter, une pique d'humour. 50 à 100 mots. Aucun indice sur le crime, aucun secret, rien qui annonce le drame.
 - "costume" : tenue faisable avec ce qu'on a dans ses placards (une phrase).
 - "accessoire" : un objet simple à apporter.
 - "presentation_publique" : une phrase que tout le monde peut lire sur ce personnage.
-- "fiche" : la fiche secrète, à la 2e personne (« tu »), avec :
+- "fiche" : la fiche secrète, à la 2e personne (« tu »), lue AVANT l'acte 1, avec :
   "qui_tu_es", "lien_victime",
   "ta_soiree" : [{"heure": "", "action": ""}] (son vrai emploi du temps, cohérent avec la chronologie ; pour le coupable, la vérité),
-  "ce_que_tu_sais" : [...] (ce que le personnage a vu ou entendu : témoignages utiles aux autres, cohérents avec la bible),
-  "ton_secret", "objectifs" : [2 ou 3, dont un lié au secret], "a_cacher" (ce qu'il ne doit pas avouer trop vite),
+  "ce_que_tu_sais" : [3 ou 4 choses que le personnage a vues ou entendues, utiles aux autres],
+  "ton_secret", "objectifs" : [3 : trouver la vérité, protéger son secret, et une mission amusante à réussir auprès d'un autre personnage précis],
+  "a_cacher" (ce qu'il ne doit pas avouer trop vite),
   "conseils_de_jeu" (comment jouer le rôle, avec une réplique fétiche),
   "version_officielle" et "comment_t_en_sortir" : SEULEMENT pour le coupable (ce qu'il raconte ; les failles à surveiller et qui accuser). Chaînes vides pour les autres.
+- "indices_prives" : les indices privés prévus pour lui dans le plan, écrits en entier, avec le numéro de l'acte. Ce sont de vrais documents ou des souvenirs à la 2e personne, 25 à 80 mots, avec des détails précis (heure, lieu, objet). Aucun commentaire qui donne la conclusion.
 
-FORMAT : réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
-{"personnages": [{"joueur": "prénom exact", "invitation": "", "costume": "", "accessoire": "", "presentation_publique": "", "fiche": {"qui_tu_es": "", "lien_victime": "", "ta_soiree": [{"heure": "", "action": ""}], "ce_que_tu_sais": [""], "ton_secret": "", "objectifs": [""], "a_cacher": "", "conseils_de_jeu": "", "version_officielle": "", "comment_t_en_sortir": ""}}]}`;
+IMPORTANT : la fiche ne doit contenir NI ANNONCER aucun indice privé ou public du plan. Ce que le joueur apprendra plus tard, il ne le sait pas encore : pas de « tu te souviendras plus tard ».
+
+${FORMAT}
+{"personnages": [{"joueur": "prénom exact", "invitation": "", "costume": "", "accessoire": "", "presentation_publique": "", "fiche": {"qui_tu_es": "", "lien_victime": "", "ta_soiree": [{"heure": "", "action": ""}], "ce_que_tu_sais": [""], "ton_secret": "", "objectifs": [""], "a_cacher": "", "conseils_de_jeu": "", "version_officielle": "", "comment_t_en_sortir": ""}, "indices_prives": [{"acte": 1, ${INDICE.slice(1)}]}]}
+"messages" sert seulement au type sms (laisse alors "contenu" court) ; sinon, tableau vide.`;
   }
 
-  function promptDeroule(cfg, bible) {
+  function promptDeroule(cfg, cad, bible, plan) {
     const ton = TONS[cfg.ton];
     const du = DUREES[cfg.duree];
-    return `Tu es un auteur professionnel de murder parties. Voici la bible d'une enquête : c'est la source unique de vérité, ne la contredis jamais.
-<bible>
+    return `${AUTEUR} Voici l'intrigue d'une enquête et le plan de ses indices : c'est la source unique de vérité, ne la contredis jamais.
+<intrigue>
 ${JSON.stringify(bible)}
-</bible>
+</intrigue>
+<plan>
+${JSON.stringify(plan)}
+</plan>
 
 PUBLIC ET TON : ${ton.regle}
 Joueurs : ${cfg.joueurs.map(j => `${j.prenom} (${j.age} ans)`).join(', ')}.
 
-L'application affiche chaque acte avec un minuteur, lit la narration à voix haute et distribue les indices : publics (montrés à tous) ou privés (montrés à un seul joueur, qui choisit d'en parler ou non).
+L'application affiche chaque acte avec un minuteur, lit la narration à voix haute et distribue les indices. Les indices PRIVÉS du plan sont écrits à part : ne les écris pas, et ne révèle pas leur contenu dans les narrations.
 
 Écris le DÉROULÉ :
 - "introduction" : texte à lire à voix haute pour lancer la partie (150 à 250 mots) : le lieu, l'ambiance, la découverte du crime, le huis clos, la mission des joueurs. Ne révèle rien de la solution.
-- "actes" : exactement ${du.actes} actes, en suivant plan_indices. Chacun : "titre", "duree_min" (${du.min}), "narration" (60 à 140 mots à lire à voix haute : un événement nouveau, un rebondissement), "consigne" (ce que les joueurs font pendant l'acte, 1 ou 2 phrases), "indices_publics" et "indices_prives".
-  Un indice = {"type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "titre": "", "auteur": "", "contenu": "le texte complet du document tel qu'on le lit (sauts de ligne avec \\n)", "messages": [{"de": "", "heure": "", "texte": ""}]}. "messages" sert seulement au type sms (laisse "contenu" court) ; pour une photo, décris l'image dans "contenu". Un indice privé a en plus "pour" : le prénom exact du joueur ; ce peut être un document ou un souvenir du personnage, écrit à la 2e personne.
-  Chaque joueur reçoit au moins un indice privé sur l'ensemble des actes. Les documents sont concrets et vivants : un vrai fil de SMS, un vrai rapport, une vraie lettre, un relevé avec des heures. Aucun commentaire qui donne la conclusion : les joueurs déduisent.
-- "coups_de_pouce" : 3 aides graduées (de discrète à très directe), sans nommer le coupable.
-- "solution" : {"recit": "révélation finale à lire à voix haute, 200 à 350 mots, qui reconstitue le crime et cite les preuves", "preuves": ["chaque maillon de la chaîne de preuves, avec l'indice qui le montre"], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]} (innocents : tous les personnages joués innocents, et les figurants utiles)
+- "actes" : exactement ${du.actes} actes, en suivant le plan. Chacun : "titre" (sans le mot « Acte » ni son numéro), "duree_min" (${du.min}), "narration" (60 à 140 mots à lire à voix haute : un événement nouveau, un rebondissement ; elle ne soupçonne pas le coupable plus que les autres), "consigne" (1 ou 2 phrases : la question précise que les joueurs doivent élucider pendant l'acte${cfg.joueurs.length >= 8 ? ", d'abord en petites équipes que l'application compose elle-même, puis tous ensemble ; ne nomme pas les équipes" : ''}) et "indices_publics".
+  Un indice = ${INDICE}. "messages" sert seulement au type sms (laisse "contenu" court) ; pour une photo, décris l'image dans "contenu". Les documents sont concrets et vivants : un vrai fil de SMS, un vrai rapport, une vraie lettre, un relevé avec des heures. Aucun commentaire qui donne la conclusion : les joueurs déduisent.
+  Au dernier acte, ni la narration ni les indices publics ne donnent le nom du coupable, ses initiales ou une description qui suffit à le reconnaître : la preuve décisive doit être rapprochée des indices privés.
+- "coups_de_pouce" : 3 aides graduées (de discrète à très directe), qui disent quels joueurs devraient comparer leurs indices, sans nommer le coupable.
+- "solution" : {"recit": "révélation finale à lire à voix haute, 200 à 350 mots, qui reconstitue le crime et cite les preuves", "preuves": ["chaque maillon de la chaîne de preuves, avec l'indice qui le montre, l'acte, et le joueur qui le détenait s'il était privé"], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]} (innocents : tous les personnages joués innocents, et les figurants utiles)
 - "epilogue" : 2 ou 3 phrases pour conclure en beauté.
 
-FORMAT : réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
-{"introduction": "", "actes": [{"titre": "", "duree_min": ${du.min}, "narration": "", "consigne": "", "indices_publics": [], "indices_prives": []}], "coups_de_pouce": ["", "", ""], "solution": {"recit": "", "preuves": [""], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]}, "epilogue": ""}`;
+${FORMAT}
+{"introduction": "", "actes": [{"titre": "", "duree_min": ${du.min}, "narration": "", "consigne": "", "indices_publics": []}], "coups_de_pouce": ["", "", ""], "solution": {"recit": "", "preuves": [""], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]}, "epilogue": ""}`;
   }
 
   /* ------------------------------------------------------------------
@@ -380,5 +473,5 @@ FORMAT : réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
     }
   };
 
-  return { TONS, DECORS, DUREES, promptBible, promptFiches, promptDeroule, DEMO };
+  return { TONS, DECORS, DUREES, cadrage, equipes, promptIntrigue, promptPlan, promptFiches, promptDeroule, DEMO };
 })();

@@ -170,7 +170,7 @@ const sayBtn = k => canSpeak() ? `<button class="btn ghost sm" type="button" dat
 const PHASE_VIEW = { prepa: 'prepa', distrib: 'jeu', jeu: 'jeu', vote: 'vote', fin: 'fin' };
 function show(v) {
   stopSpeak();
-  if (S.view === 'gen' && v !== 'gen' && v !== 'prepa' && S.gen) { S.gen.ctl.abort(); clearInterval(quillT); }
+  if (S.view === 'gen' && v !== 'gen' && v !== 'prepa' && S.gen) { S.gen.ctl.abort(); genStop(); }
   S.view = v;
   document.querySelectorAll('.view').forEach(e => { e.hidden = e.id !== 'v-' + v; });
   $('#topbar').hidden = v === 'accueil';
@@ -309,21 +309,31 @@ const QUILL = {
   enfants: ['On choisit le trésor…', 'On cache des empreintes…', 'On invente des cachettes…', 'On écrit les invitations…', 'On brouille les pistes…', 'On vérifie que tout se tient…'],
   autres: ['On choisit la victime…', 'On règle la chronologie à la minute…', 'On distribue les secrets…', 'On glisse de fausses pistes…', 'On rédige les alibis…', 'On écrit les invitations…', 'On vérifie que tout se tient…']
 };
-let quillT;
+let quillT, progT;
+const ETAPES = [['bible', 'L\'intrigue et le coupable'], ['plan', 'Le plan des indices'], ['fiches', 'Les fiches et les indices secrets'], ['deroule', 'Les actes et la solution']];
+const prog = {};
 function genUI(cfg) {
-  const rows = [['bible', 'L\'intrigue et le coupable'], ['fiches', 'Les fiches des personnages'], ['deroule', 'Les actes et les indices']];
-  $('#bars').innerHTML = rows.map(([k, l]) => `<div><div class="row" style="justify-content:space-between"><span>${l}</span><span class="mute small" id="pc-${k}">en attente</span></div><div class="bar"><i id="b-${k}"></i></div></div>`).join('');
+  $('#bars').innerHTML = ETAPES.map(([k, l]) => `<div><div class="row" style="justify-content:space-between"><span>${l}</span><span class="mute small" id="pc-${k}">en attente</span></div><div class="bar"><i id="b-${k}"></i></div></div>`).join('');
   $('#gen-err').textContent = ''; $('#gen-retry').hidden = true; $('#gen-demo').hidden = true;
   const qs = cfg.ton === 'enfants' ? QUILL.enfants : QUILL.autres;
   let i = 0; $('#quill').textContent = qs[0];
-  clearInterval(quillT); quillT = setInterval(() => { $('#quill').textContent = qs[++i % qs.length]; }, 3800);
+  genStop();
+  for (const [k] of ETAPES) prog[k] = {};
+  quillT = setInterval(() => { $('#quill').textContent = qs[++i % qs.length]; }, 3800);
+  progT = setInterval(() => ETAPES.forEach(([k]) => rProg(k)), 1000);
 }
-const prog = {};
+function genStop() { clearInterval(quillT); clearInterval(progT); }
+/* v : 0 = Claude réfléchit encore ; entre 0 et 1 = il écrit */
 function setProg(k, v, done) {
-  const b = $('#b-' + k), p = $('#pc-' + k); if (!b) return;
-  const x = done ? 1 : Math.min(.96, v);
-  b.style.width = Math.round(x * 100) + '%';
-  p.textContent = done ? 'terminé' : x > 0 ? Math.round(x * 100) + ' %' : 'en attente';
+  const p = prog[k] || (prog[k] = {});
+  p.t0 = p.t0 || Date.now(); p.x = done ? 1 : Math.min(.96, v); p.done = !!done;
+  rProg(k);
+}
+function rProg(k) {
+  const b = $('#b-' + k), t = $('#pc-' + k), p = prog[k]; if (!b || !p?.t0) return;
+  const s = Math.round((Date.now() - p.t0) / 1000), duree = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
+  b.style.width = Math.round(p.x * 100) + '%';
+  t.textContent = p.done ? 'terminé' : p.x > 0 ? Math.round(p.x * 100) + ' %' : `Claude réfléchit… ${duree}`;
 }
 function parseJSON(t) {
   if (!t) return null;
@@ -334,30 +344,93 @@ function parseJSON(t) {
   try { return JSON.parse(s); } catch { }
   try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch { return null; }
 }
-async function askJSON(sample, prompt, onP, signal, ok) {
-  let why = 'illisible';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const p = attempt ? prompt + '\n\nIMPORTANT : la réponse précédente n\'était pas un JSON complet et valide. Réponds uniquement par le JSON, complet et valide, en restant plus concis.' : prompt;
+/* Demande un JSON à Claude et le vérifie. verif(v) rend la liste des défauts ; un défaut qui commence par « ! »
+   empêche de jouer. Une réponse coupée, illisible ou défectueuse est redemandée, avec la raison. À la fin, une
+   réponse jouable avec de petits défauts vaut mieux qu'un échec. */
+async function askJSON(sample, prompt, onP, signal, verif) {
+  let entree = prompt, why = '', best = null, pannes = 0;
+  for (let essai = 0; essai < 3; essai++) {
+    onP(0);
     let res;
     try {
-      res = await sample(p, { modelTier: 'complex', signal, onText: ({ text }) => onP((text || '').length) });
+      res = await sample(entree, { modelTier: 'complex', cache: false, signal, onText: ({ text }) => { const n = (text || '').length; onP(n > 40 ? n : 0); } });
     } catch (e) {
+      if (signal.aborted || e?.code === 'not_granted' || ++pannes > 3) throw e;
+      await sleep(e?.code === 'rate_limited' ? 15000 * pannes : 4000 * pannes);
       if (signal.aborted) throw e;
-      if (e?.code === 'rate_limited' && attempt === 0) { await sleep(10000); continue; }
-      throw e;
+      essai--; continue;         // une panne passagère ne compte pas comme un essai
     }
     const v = parseJSON(res?.text);
-    if (v && (!ok || ok(v))) return v;
-    why = res?.truncated ? 'coupée avant la fin' : 'illisible';
+    if (!v) {
+      why = res?.truncated ? 'coupée avant la fin' : 'illisible';
+      entree = prompt + `\n\nIMPORTANT : une première réponse a été ${why}. Réfléchis brièvement, écris plus court, et termine bien l'objet JSON.`;
+      continue;
+    }
+    const defauts = verif(v), graves = defauts.filter(d => d[0] === '!');
+    if (!defauts.length) return v;
+    console.warn('à corriger', defauts);
+    if (!graves.length && (!best || defauts.length < best.n)) best = { v, n: defauts.length };
+    if (best && essai >= 1) break;
+    why = 'incomplète';
+    entree = [{ role: 'user', content: prompt }, { role: 'assistant', content: res.text },
+      { role: 'user', content: `Ta réponse a ces défauts :\n${defauts.map(d => '- ' + d.replace(/^!/, '')).join('\n')}\nRéponds de nouveau par l'objet JSON COMPLET, corrigé, sans rien changer au reste.` }];
   }
+  if (best) return best.v;
   throw { code: 'bad_json', message: `La réponse de Claude était ${why}.` };
 }
 function chunks(a, n) { const k = Math.ceil(a.length / n), size = Math.ceil(a.length / k), r = []; for (let i = 0; i < a.length; i += size) r.push(a.slice(i, i + size)); return r; }
 
+/* ce que la page vérifie avant d'accepter chaque étape */
+const lui = (l, prenom) => arr(l).find(p => norm(p?.joueur) === norm(prenom)) || arr(l).find(p => same(p?.joueur, prenom));
+const nomsDe = (bible, nom) => {                       // les mots qui désignent ce personnage et aucun autre
+  const autres = new Set([...arr(bible.personnages), ...arr(bible.personnages_non_joues), bible.victime || {}].filter(p => !same(p.nom, nom)).flatMap(p => norm(p.nom).split(' ')));
+  return norm(nom).split(' ').filter(m => m.length > 3 && !autres.has(m));
+};
+const cite = (o, mots) => { const t = ` ${norm(JSON.stringify(o))} `; return mots.some(m => t.includes(` ${m} `)); };
+const VERIF = {
+  bible: (cfg, cad) => v => {
+    const d = [], manque = cfg.joueurs.filter(j => !lui(v.personnages, j.prenom)?.nom).map(j => j.prenom);
+    if (!v.verite?.coupable || !v.victime?.nom) d.push('!il manque la vérité ou la victime');
+    if (manque.length) d.push('!il manque le personnage de : ' + manque.join(', '));
+    else if (cad.coupable && !same(lui(v.personnages, cad.coupable).nom, v.verite?.coupable)) d.push(`le coupable doit être le personnage joué par ${cad.coupable}`);
+    return d;
+  },
+  plan: (cfg, cad) => v => {
+    const d = [], pl = arr(v.plan_indices), A = M.DUREES[cfg.duree].actes;
+    if (!pl.length) return ['!plan_indices est vide'];
+    for (const j of cfg.joueurs) for (const a of cad.prives[j.prenom]) if (!pl.some(c => +c.acte === a && norm(c.pour) === norm(j.prenom))) d.push(`il manque l'indice privé de ${j.prenom} à l'acte ${a}`);
+    for (let a = 1; a <= A; a++) if (!pl.some(c => +c.acte === a && norm(c.pour) === 'public')) d.push(`il manque les indices publics de l'acte ${a}`);
+    for (const k of ['moyens', 'mobiles']) if (arr(v.accusation?.[k]).length !== 4) d.push(`!l'accusation doit proposer 4 ${k}`);
+    return d;
+  },
+  fiches: (grp, cad) => v => grp.flatMap(j => {
+    const p = lui(v.personnages, j.prenom);
+    if (!p?.fiche?.qui_tu_es) return ['!il manque la fiche de ' + j.prenom];
+    const pr = arr(p.indices_prives).filter(c => txt(c.contenu) || arr(c.messages).length);
+    return cad.prives[j.prenom].filter(a => !pr.some(c => +c.acte === a)).map(a => `il manque l'indice privé de ${j.prenom} à l'acte ${a}`);
+  }),
+  deroule: (cfg, bible) => v => {
+    const d = [], A = M.DUREES[cfg.duree].actes, actes = arr(v.actes), mots = nomsDe(bible, bible.verite?.coupable);
+    if (actes.length !== A) d.push(`!il faut exactement ${A} actes`);
+    actes.forEach((a, i) => { if (!arr(a.indices_publics).length) d.push(`l'acte ${i + 1} n'a aucun indice public`); });
+    if (!txt(v.solution?.recit) || !txt(v.introduction)) d.push('!il manque l\'introduction ou la solution');
+    const f = actes[A - 1];
+    if (f && cite([f.narration, f.consigne, f.indices_publics], mots)) d.push(`au dernier acte, la narration, la consigne ou un indice public nomme ${bible.verite.coupable} : la preuve finale ne doit donner ni son nom ni son image`);
+    if (cite(arr(v.coups_de_pouce), mots)) d.push('les coups de pouce ne doivent pas nommer le coupable');
+    return d;
+  }
+};
+
+/* L'écriture en cours est gardée dans ce navigateur : « Réessayer », ou relancer le même groupe, reprend où elle s'était arrêtée. */
+const LSG = LS + '-ecriture';
+const genLire = cfg => { try { const g = JSON.parse(localStorage.getItem(LSG)); return g && Date.now() - g.at < 24 * 3600000 && JSON.stringify(g.cfg) === JSON.stringify(cfg) ? g : null; } catch { return null; } };
+const genGarder = g => { try { g ? localStorage.setItem(LSG, JSON.stringify({ cfg: g.cfg, at: Date.now(), cad: g.cad, fait: g.fait })) : localStorage.removeItem(LSG); } catch { /* stockage indisponible */ } };
+
 async function startGen(cfg) {
-  const prevBible = S.gen && JSON.stringify(S.gen.cfg) === JSON.stringify(cfg) ? S.gen.bible : null;
-  const ctl = new AbortController();
-  S.gen = { cfg, ctl, bible: prevBible };
+  const ctl = new AbortController(), garde = genLire(cfg);
+  const deja = Object.values(S.games).filter(g => g.sc && !g.sc.demo).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(g => `${g.sc.titre} : ${g.sc.accroche}`);
+  const gen = S.gen = { cfg, ctl, cad: garde?.cad || M.cadrage(cfg, deja), fait: garde?.fait || {} };
+  const { cad, fait } = gen;
   show('gen'); genUI(cfg);
   const sample = await Promise.race([pSample, sleep(20000).then(() => 'wait')]);
   if (ctl.signal.aborted) return;
@@ -367,25 +440,27 @@ async function startGen(cfg) {
     return;
   }
   const n = cfg.joueurs.length, du = M.DUREES[cfg.duree];
+  let veille = null;
+  try { veille = await navigator.wakeLock?.request('screen'); } catch { /* l'écran peut s'éteindre : l'écriture reprendra */ }
+  const etape = async (cle, prompt, attendu, suivi, verif) => {
+    if (!fait[cle]) { fait[cle] = await askJSON(sample, prompt, len => suivi(len / attendu), ctl.signal, verif); genGarder(gen); }
+    return fait[cle];
+  };
   try {
-    let bible = prevBible;
-    if (!bible) {
-      const exp = 9000 + 3500 * n;
-      bible = await askJSON(sample, M.promptBible(cfg), len => setProg('bible', len / exp), ctl.signal,
-        v => Array.isArray(v.personnages) && v.personnages.length && v.verite);
-      S.gen.bible = bible;
-    }
+    const bible = await etape('bible', M.promptIntrigue(cfg, cad), 6000 + 1300 * n, x => setProg('bible', x), VERIF.bible(cfg, cad));
     setProg('bible', 1, true);
-    const groups = chunks(cfg.joueurs, 4);
-    const lens = groups.map(() => 0), expF = 4500 * n, expD = 6000 + 5000 * du.actes;
-    const [der, ...fiches] = await Promise.all([
-      askJSON(sample, M.promptDeroule(cfg, bible), len => setProg('deroule', len / expD), ctl.signal, v => Array.isArray(v.actes) && v.actes.length)
-        .then(v => { setProg('deroule', 1, true); return v; }),
-      ...groups.map((grp, i) => askJSON(sample, M.promptFiches(cfg, bible, grp), len => { lens[i] = len; setProg('fiches', lens.reduce((a, b) => a + b, 0) / expF); }, ctl.signal, v => Array.isArray(v.personnages)))
+    const plan = await etape('plan', M.promptPlan(cfg, cad, bible), 5000 + 1100 * n, x => setProg('plan', x), VERIF.plan(cfg, cad));
+    setProg('plan', 1, true);
+    const groups = chunks(cfg.joueurs, 4), lens = groups.map(() => 0);
+    const suite = await Promise.allSettled([
+      etape('deroule', M.promptDeroule(cfg, cad, bible, plan), 7000 + 2800 * du.actes, x => setProg('deroule', x), VERIF.deroule(cfg, bible)).then(() => setProg('deroule', 1, true)),
+      ...groups.map((grp, i) => etape('fiches' + i, M.promptFiches(cfg, cad, bible, plan, grp), 5600 * grp.length, x => { lens[i] = Math.min(1, x); setProg('fiches', lens.reduce((a, b) => a + b, 0) / groups.length); }, VERIF.fiches(grp, cad)).then(() => { lens[i] = 1; }))
     ]);
+    const rate = suite.find(r => r.status === 'rejected');
+    if (rate) throw rate.reason;
     setProg('fiches', 1, true);
-    const sc = assemble(cfg, bible, fiches, der);
-    clearInterval(quillT);
+    const sc = assemble(cfg, { ...bible, accusation: plan.accusation }, groups.map((_, i) => fait['fiches' + i]), fait.deroule, cad);
+    genStop(); genGarder(null);
     S.gen = null;
     newGame(cfg, sc);
     show('prepa');
@@ -395,11 +470,12 @@ async function startGen(cfg) {
     const m = e?.code === 'not_granted' ? 'La page n\'a pas reçu l\'autorisation d\'utiliser Claude.'
       : e?.code === 'rate_limited' ? 'Claude est très sollicité en ce moment : réessayez dans une minute.'
         : (e?.message || 'Quelque chose s\'est mal passé pendant l\'écriture.');
-    genFail(m + (S.gen?.bible ? ' L\'intrigue est déjà écrite : « Réessayer » reprend à partir de là.' : ''));
-  }
+    genFail(m + (fait.bible ? ' Ce qui est déjà écrit est gardé : « Réessayer » reprend à partir de là.' : ''));
+  } finally { veille?.release?.().catch?.(() => { }); }
 }
+
 function genFail(m, demo) {
-  clearInterval(quillT);
+  genStop();
   $('#quill').textContent = '';
   $('#gen-err').textContent = m;
   $('#gen-retry').hidden = !S.gen;
@@ -417,14 +493,15 @@ function cleanClue(c) {
   const messages = arr(c.messages).map(m => ({ de: txt(m.de), heure: txt(m.heure), texte: txt(m.texte) })).filter(m => m.texte);
   return { type: t, titre: txt(c.titre) || TYPES[t], auteur: txt(c.auteur), contenu: txt(c.contenu), messages };
 }
-function assemble(cfg, b, parts, d) {
+const sansNumero = t => txt(t).replace(/^\s*acte\s+(\d+|[ivx]+)\s*[:.–—-]\s*/i, '');   // « Acte 2 : La clé » → « La clé »
+function assemble(cfg, b, parts, d, cad) {
   const fl = parts.flatMap(p => arr(p?.personnages));
   const bp = arr(b.personnages);
   const used = new Set();
   const persos = cfg.joueurs.map((j, i) => {
-    const x = bp.find(p => !used.has(p) && same(p.joueur, j.prenom)) || bp.find(p => !used.has(p)) || {};
+    const libres = bp.filter(p => !used.has(p)), x = lui(libres, j.prenom) || libres[0] || {};
     used.add(x);
-    const f = fl.find(p => same(p.joueur, j.prenom)) || fl.find(p => x.nom && same(p.joueur, x.nom)) || {};
+    const f = lui(fl, j.prenom) || fl.find(p => x.nom && same(p.joueur, x.nom)) || {};
     const fi = f.fiche || {};
     return {
       id: 'p' + i, joueur: j.prenom, age: j.age, nom: txt(x.nom) || j.prenom, ageP: x.age || '', role: txt(x.role), coupable: !!x.coupable,
@@ -443,7 +520,7 @@ function assemble(cfg, b, parts, d) {
   if (cp) persos.forEach(p => { p.coupable = p === cp; });
   else if (pnj.some(p => same(p.nom, v.coupable))) persos.forEach(p => { p.coupable = false; });
   else if (!persos.some(p => p.coupable) && txt(v.coupable)) pnj.push({ nom: txt(v.coupable), role: 'Présent ce soir-là', description: '' });
-  const resolve = who => (persos.find(p => same(p.joueur, who)) || persos.find(p => same(p.nom, who)))?.id || null;
+  const resolve = who => (lui(persos, who) || persos.find(p => same(p.nom, who)))?.id || null;
   const du = M.DUREES[cfg.duree];
   const actes = arr(d.actes).map((a, ai) => {
     const publics = arr(a.indices_publics).map(cleanClue);
@@ -452,8 +529,16 @@ function assemble(cfg, b, parts, d) {
       const pour = resolve(c.pour);
       if (pour) prives.push({ ...cleanClue(c), pour }); else publics.push(cleanClue(c));
     }
-    return { titre: txt(a.titre) || `Acte ${ai + 1}`, duree_min: +a.duree_min > 0 ? +a.duree_min : du.min, narration: txt(a.narration), consigne: txt(a.consigne), publics, prives };
+    return { titre: sansNumero(a.titre) || `Acte ${ai + 1}`, duree_min: +a.duree_min > 0 ? +a.duree_min : du.min, narration: txt(a.narration), consigne: txt(a.consigne), publics, prives };
   });
+  parts.flatMap(p => arr(p?.personnages)).forEach(f => {
+    const j = cfg.joueurs.find(x => norm(x.prenom) === norm(f.joueur)) || cfg.joueurs.find(x => same(x.prenom, f.joueur)), pour = j && resolve(j.prenom);
+    if (pour) arr(f.indices_prives).forEach((c, k) => {
+      const a = actes[(+c.acte || cad?.prives[j.prenom]?.[k] || 1) - 1] || actes[actes.length - 1];
+      if (txt(c.contenu) || arr(c.messages).length) a.prives.push({ ...cleanClue(c), pour });
+    });
+  });
+  M.equipes(cfg.joueurs, actes.length).forEach((eq, i) => { actes[i].equipes = eq; });
   const sol = d.solution || {};
   const acc = b.accusation || {};
   return finish({
@@ -514,6 +599,13 @@ function newGame(cfg, sc, plus) {
 }
 
 /* ---------- rendus partagés ---------- */
+/* grands groupes : chaque acte commence en petites équipes, puis tout le monde se retrouve */
+function equipesHtml(a, moi) {
+  const eq = arr(a.equipes).map(e => Array.isArray(e) ? e : txt(e).split(', ')); if (!eq.length) return '';
+  const min = Math.max(5, Math.round((+a.duree_min || 20) / 2)), mienne = moi && eq.find(e => e.some(x => norm(x) === norm(moi)));
+  if (mienne) return `<p class="note eq" style="margin-top:16px"><b>Ton équipe pour les ${min} premières minutes :</b> ${mienne.filter(x => norm(x) !== norm(moi)).map(esc).join(', ')} et toi. Comparez vos indices, puis retrouvez les autres.</p>`;
+  return `<div class="note eq" style="margin-top:16px"><b>Les ${min} premières minutes, en petites équipes :</b>${list(eq.map(e => e.join(', ')))}Ensuite, tout le monde se retrouve.</div>`;
+}
 function docHtml(c, o = {}) {
   const t = TYPES[c.type] ? c.type : 'document';
   let body;
@@ -670,6 +762,7 @@ function rJeu() {
       ${i === 0 && sc.introduction ? `<h3>Prologue</h3><div class="narr">${esc(sc.introduction)}<div class="row">${sayBtn('intro')}</div></div><div style="height:22px"></div>` : ''}
       <div class="narr">${esc(a.narration)}<div class="row">${sayBtn('narr')}</div></div>
       ${a.consigne ? `<p style="margin-top:16px"><b>Ce que vous faites maintenant :</b> ${esc(a.consigne)}</p>` : ''}
+      ${equipesHtml(a)}
       ${a.publics.length ? `<h3 style="margin-top:28px">Nouveaux indices</h3><div class="docs">${a.publics.map(c => docHtml(c, { isNew: 1 })).join('')}</div>` : ''}
       ${a.prives.length && g.multi ? `<h3 style="margin-top:32px">Indices privés</h3>
         <p class="mute small">Envoyés sur le téléphone de chacun. Pour un joueur sans téléphone : « Lui montrer ».</p>
@@ -686,7 +779,7 @@ function rJeu() {
         <button class="btn" type="button" data-a="next">${i < n - 1 ? `Passer à l'acte ${i + 2}` : 'Passer à l\'accusation'}</button>
       </div>`;
   } else if (S.tab === 'dossier') {
-    body = sc.actes.slice(0, i + 1).map((x, k) => x.publics.length ? `<h3 style="margin-top:20px">Acte ${k + 1} · ${esc(x.titre)}</h3><div class="docs">${x.publics.map(c => docHtml(c)).join('')}</div>` : '').reverse().join('') +
+    body = sc.actes.slice(0, i + 1).map((x, k) => x.publics.length ? `<h3 style="margin-top:20px">Acte ${k + 1} · ${esc(sansNumero(x.titre))}</h3><div class="docs">${x.publics.map(c => docHtml(c)).join('')}</div>` : '').reverse().join('') +
       `<h3 style="margin-top:28px">Les faits</h3><div class="note">${esc(sc.crime.decouverte)} ${esc(sc.crime.faits_publics)}</div>`;
   } else if (S.tab === 'cast') {
     body = castHtml(sc);
@@ -698,7 +791,7 @@ function rJeu() {
     <div class="acthead">
       <div>
         <p class="mute" style="margin:0">Acte ${i + 1} sur ${n}</p>
-        <h2>${esc(a.titre)}</h2>
+        <h2>${esc(sansNumero(a.titre))}</h2>
         <div class="dots" aria-hidden="true">${sc.actes.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
       </div>
       <div class="timer" id="timer"><div class="t" id="tt" aria-live="off">--:--</div>
@@ -930,7 +1023,7 @@ function publicDoc(g) {
     pnj: sc.pnj, phase: ph, acte: g.acte, nActes: sc.actes.length,
     timer: ph === 'jeu' ? g.timer : null,
     introduction: joue ? sc.introduction : '',
-    actes: sc.actes.slice(0, upto + 1).map(a => ({ titre: a.titre, narration: a.narration, consigne: a.consigne, publics: a.publics })),
+    actes: sc.actes.slice(0, upto + 1).map(a => ({ titre: a.titre, narration: a.narration, consigne: a.consigne, equipes: a.equipes ? a.equipes.map(e => e.join(', ')) : null, duree_min: a.duree_min, publics: a.publics })),
     coups: joue ? sc.coups.slice(0, g.hints) : [],
     accusation: vote ? { moyens: sc.accusation.moyens, mobiles: sc.accusation.mobiles } : null,
     connectes: Object.keys(g.remote || {}),
@@ -1105,7 +1198,7 @@ function telEvents() {
     if (m) toast(m);
   } else if (p.phase === 'jeu' && T.lastActe >= 0 && p.acte !== T.lastActe) {
     T.tab = 'acte'; T.ficheOpen = false; buzz(); chime();
-    toast(`Acte ${p.acte + 1} : ${txt(p.actes?.[p.acte]?.titre)}`);
+    toast(`Acte ${p.acte + 1} : ${sansNumero(p.actes?.[p.acte]?.titre)}`);
   }
   T.lastPhase = p.phase; T.lastActe = p.acte;
   const vus = new Set(S.tel.vus || []);
@@ -1200,6 +1293,7 @@ function rTel() {
       body = `${i === 0 && p.introduction ? `<h3>Prologue</h3><div class="narr">${esc(p.introduction)}</div><div style="height:22px"></div>` : ''}
         <div class="narr">${esc(a.narration)}</div>
         ${a.consigne ? `<p style="margin-top:16px"><b>Ce que vous faites maintenant :</b> ${esc(a.consigne)}</p>` : ''}
+        ${equipesHtml(a, me.joueur)}
         ${arr(a.publics).length ? `<h3 style="margin-top:28px">Nouveaux indices</h3><div class="docs">${arr(a.publics).map(c => docHtml(c, { isNew: 1 })).join('')}</div>` : ''}
         ${nNew ? `<p class="note" style="margin-top:18px">Tu as reçu un indice privé : onglet « Mes indices ».</p>` : ''}
         ${arr(p.coups).length ? `<h3 style="margin-top:28px">Coups de pouce</h3><div class="note">${list(arr(p.coups).map(txt))}</div>` : ''}`;
@@ -1216,13 +1310,13 @@ function rTel() {
         : '<p class="mute">Aucun indice privé pour l\'instant : ils arrivent ici, au fil des actes.</p>';
       if (nNew) { t.vus = [...new Set([...vus, ...mine.map(c => c.id)])]; lsSave(); }
     } else if (T.tab === 'dossier') {
-      body = actes.map((x, k) => arr(x.publics).length ? `<h3 style="margin-top:20px">Acte ${k + 1} · ${esc(x.titre)}</h3><div class="docs">${arr(x.publics).map(c => docHtml(c)).join('')}</div>` : '').reverse().join('') +
+      body = actes.map((x, k) => arr(x.publics).length ? `<h3 style="margin-top:20px">Acte ${k + 1} · ${esc(sansNumero(x.titre))}</h3><div class="docs">${arr(x.publics).map(c => docHtml(c)).join('')}</div>` : '').reverse().join('') +
         `<h3 style="margin-top:28px">Les faits</h3><div class="note">${esc(p.crime?.decouverte)} ${esc(p.crime?.faits_publics)}</div>`;
     } else if (T.tab === 'fiche') body = ficheBlock(v, p);
     else body = castHtml({ victime: p.victime || {}, persos: arr(p.persos), pnj: arr(p.pnj) });
     const i = p.acte || 0, n = p.nActes || actes.length;
     h += ph === 'jeu' ? `<div class="acthead">
-        <div><p class="mute" style="margin:0">Acte ${i + 1} sur ${n}</p><h2>${esc(actes[i]?.titre)}</h2>
+        <div><p class="mute" style="margin:0">Acte ${i + 1} sur ${n}</p><h2>${esc(sansNumero(actes[i]?.titre))}</h2>
           <div class="dots" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div></div>
         <div class="timer" id="tel-timer"><div class="t" id="tel-tt" aria-live="off">--:--</div><div class="small mute" id="tel-tp"></div></div>
       </div>` : `<h2>L'accusation</h2><p>Qui est coupable, comment, et pourquoi ? Relis tes indices avant de voter.</p>`;
@@ -1254,7 +1348,7 @@ const A = {
     newGame({ ...cfg, ton: 'famille', duree: 'courte', mode: 'joueur' }, buildDemo(cfg));
     show('prepa');
   },
-  'gen-cancel': () => { S.gen?.ctl.abort(); clearInterval(quillT); show('config'); },
+  'gen-cancel': () => { S.gen?.ctl.abort(); genStop(); show('config'); },
   'gen-retry': () => { if (S.gen) startGen(S.gen.cfg); },
   copy: async b => {
     const g = G(), p = g.sc.persos.find(x => x.id === b.dataset.id);
