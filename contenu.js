@@ -164,7 +164,8 @@ RÈGLES
 1. Chaque indice privé donne à son joueur quelque chose de neuf et d'utile à dire ce soir : une preuve, un alibi pour quelqu'un d'autre, ou une fausse piste solide. Jamais un simple rappel de sa fiche ou de son propre secret. Il porte de préférence sur UN AUTRE personnage.
 2. Ceux du coupable l'aident à se défendre ou à brouiller les pistes (il apprend qui l'a vu, qui a un secret à cacher).
 3. Acte 1 : la découverte, et des soupçons partagés. Les indices publics visent au moins 3 personnages différents ; aucun ne vise surtout le coupable, et son mobile n'est pas plus visible que ceux des autres.
-4. Milieu de partie : les alibis se confirment un par un, surtout grâce aux indices privés des autres. Au début du dernier acte, au moins 3 personnages doivent encore pouvoir être coupables.
+4. Milieu de partie : les alibis se confirment un par un, surtout grâce aux indices privés des autres. Au début du dernier acte, même si les joueurs se sont tout dit, au moins 3 personnages doivent encore pouvoir être coupables : le coupable et deux innocents bien suspects, qui ne sont disculpés qu'AU DERNIER ACTE.
+   Avant le dernier acte, le coupable n'est donc jamais le personnage le plus visé : il a au plus autant d'indices contre lui que le plus suspect des innocents, et aucun ne montre son mensonge, une trace sur lui ou un objet à lui sur les lieux. Garde ces preuves-là, et tout ce qui fait tomber son alibi, pour le dernier acte.
 5. Dernier acte : la preuve décisive est INDIRECTE. C'est un détail concret (une trace, une mesure, une heure, une matière, un objet) qui ne désigne personne à lui seul : on ne comprend de qui il s'agit qu'en le rapprochant d'au moins 2 indices privés détenus par des joueurs différents. Aucun indice public du dernier acte ne donne le nom du coupable, ses initiales, son image ou une description qui suffit à le reconnaître.
 6. La chaîne de preuves compte 5 maillons ou plus, tenus par au moins 4 joueurs différents, et ne laisse aucun doute une fois tout réuni. Chaque innocent est disculpé par au moins un indice, public ou privé.
 7. Ce plan contient TOUS les détails qui trahissent le coupable (traces, odeurs, objets, mensonge repéré) : ceux de l'intrigue que tu ne places pas ici ne seront connus de personne.
@@ -174,9 +175,9 @@ RÈGLES
 
 ${FORMAT}
 {
-  "plan_indices": [{"acte": 1, "pour": "public ou prénom exact du joueur", "type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "description": "ce que contient l'indice, avec les heures", "apporte": "ce qu'il permet de déduire"}],
+  "plan_indices": [{"acte": 1, "pour": "public ou prénom exact du joueur", "type": "sms|lettre|note|rapport|releve|photo|temoignage|objet", "description": "ce que contient l'indice, avec les heures", "apporte": "ce qu'il permet de déduire", "accable": "nom exact du personnage que cet indice rend plus suspect, ou chaîne vide"}],
   "chaine_de_preuves": [""],
-  "disculpations": [{"personnage": "", "grace_a": "l'indice qui l'innocente"}],
+  "disculpations": [{"personnage": "", "acte": 2, "grace_a": "l'indice qui l'innocente ; acte = celui où son innocence devient sûre"}],
   "fausses_pistes": [{"personnage": "", "piste": "", "explication": "ce qui l'innocente"}],
   "accusation": {"moyens": ["", "", "", ""], "moyen_vrai": 0, "mobiles": ["", "", "", ""], "mobile_vrai": 0}
 }`;
@@ -222,7 +223,7 @@ Pour chacun :
 - "indices_prives" : les indices privés prévus pour lui dans le plan, écrits en entier, avec le numéro de l'acte. Ce sont de vrais documents ou des souvenirs à la 2e personne, 25 à 80 mots, avec des détails précis (heure, lieu, objet). Aucun commentaire qui donne la conclusion.
 
 IMPORTANT : la fiche ne doit contenir NI ANNONCER aucun indice privé ou public du plan. Ce que le joueur apprendra plus tard, il ne le sait pas encore : pas de « tu te souviendras plus tard ».
-Ce qui trahit le coupable passe UNIQUEMENT par les indices du plan. Avant l'acte 1, personne ne doit pouvoir deviner : dans la fiche d'un innocent, ne dis sur le coupable que des faits neutres (« il a quitté le salon vers 21h40 »), exactement comme pour deux ou trois autres personnages. Jamais une trace sur lui, une odeur, un objet suspect, un comportement étrange ou un mensonge, même si l'intrigue dit que ce personnage l'a remarqué.
+Ce qui trahit le coupable passe UNIQUEMENT par les indices du plan. Avant l'acte 1, personne ne doit pouvoir deviner : dans la fiche d'un innocent, ne dis sur le coupable que des faits neutres (« il a quitté le salon vers 21h40 »), exactement comme pour deux ou trois autres personnages. Jamais une trace sur lui, une odeur, un objet suspect, un comportement étrange ou un mensonge, ni un fait qui contredit sa version officielle (une pièce trouvée vide, une absence, une heure qui ne colle pas), même si l'intrigue dit que ce personnage l'a remarqué.
 
 ${FORMAT}
 {"personnages": [{"joueur": "prénom exact", "invitation": "", "costume": "", "accessoire": "", "presentation_publique": "", "fiche": {"qui_tu_es": "", "lien_victime": "", "ta_soiree": [{"heure": "", "action": ""}], "ce_que_tu_sais": [""], "ton_secret": "", "objectifs": [""], "a_cacher": "", "conseils_de_jeu": "", "version_officielle": "", "comment_t_en_sortir": ""}, "indices_prives": [{"acte": 1, ${INDICE.slice(1)}]}]}
@@ -251,7 +252,7 @@ L'application affiche chaque acte avec un minuteur, lit la narration à voix hau
   Un indice = ${INDICE}. "messages" sert seulement au type sms (laisse "contenu" court) ; pour une photo, décris l'image dans "contenu". Les documents sont concrets et vivants : un vrai fil de SMS, un vrai rapport, une vraie lettre, un relevé avec des heures. Aucun commentaire qui donne la conclusion : les joueurs déduisent.
   Au dernier acte, ni la narration ni les indices publics ne donnent le nom du coupable, ses initiales ou une description qui suffit à le reconnaître : la preuve décisive doit être rapprochée des indices privés.
 - "coups_de_pouce" : 3 aides graduées (de discrète à très directe), qui disent quels joueurs devraient comparer leurs indices, sans nommer le coupable.
-- "solution" : {"recit": "révélation finale à lire à voix haute, 200 à 350 mots, qui reconstitue le crime et cite les preuves", "preuves": ["chaque maillon de la chaîne de preuves, avec l'indice qui le montre, l'acte, et le joueur qui le détenait s'il était privé"], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]} (innocents : tous les personnages joués innocents, et les figurants utiles)
+- "solution" : {"recit": "révélation finale à lire à voix haute, 200 à 350 mots, qui reconstitue le crime et cite les preuves", "preuves": ["chaque maillon de la chaîne de preuves, avec l'indice du plan qui le montre (jamais une fiche de personnage), l'acte, et le joueur qui le détenait s'il était privé"], "innocents": [{"personnage": "", "secret_revele": "", "pourquoi_innocent": ""}]} (innocents : tous les personnages joués innocents, et les figurants utiles)
 - "epilogue" : 2 ou 3 phrases pour conclure en beauté.
 
 ${FORMAT}

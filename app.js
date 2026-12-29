@@ -393,11 +393,17 @@ const VERIF = {
     else if (cad.coupable && !same(lui(v.personnages, cad.coupable).nom, v.verite?.coupable)) d.push(`le coupable doit être le personnage joué par ${cad.coupable}`);
     return d;
   },
-  plan: (cfg, cad) => v => {
+  plan: (cfg, cad, bible) => v => {
     const d = [], pl = arr(v.plan_indices), A = M.DUREES[cfg.duree].actes;
     if (!pl.length) return ['!plan_indices est vide'];
     for (const j of cfg.joueurs) for (const a of cad.prives[j.prenom]) if (!pl.some(c => +c.acte === a && norm(c.pour) === norm(j.prenom))) d.push(`il manque l'indice privé de ${j.prenom} à l'acte ${a}`);
     for (let a = 1; a <= A; a++) if (!pl.some(c => +c.acte === a && norm(c.pour) === 'public')) d.push(`il manque les indices publics de l'acte ${a}`);
+    /* suspense : au dernier acte, le coupable ne doit pas déjà être le plus visé, et deux innocents restent à disculper */
+    const cp = bible.verite?.coupable, vises = {};
+    pl.filter(c => +c.acte < A && norm(c.accable)).forEach(c => { const k = same(c.accable, cp) ? 'cp' : norm(c.accable); vises[k] = (vises[k] || 0) + 1; });
+    const { cp: contre = 0, ...autres } = vises, max = Math.max(0, ...Object.values(autres));
+    if (contre > max) d.push(`avant l'acte ${A}, ${contre} indices accablent ${cp} et ${max} au plus chaque innocent : déplace à l'acte ${A} ce qui trahit le coupable, ou renforce les soupçons sur d'autres`);
+    if (arr(v.disculpations).filter(x => +x.acte === A && !same(x.personnage, cp)).length < 2) d.push(`au moins 2 innocents bien suspects ne doivent être disculpés qu'à l'acte ${A}`);
     for (const k of ['moyens', 'mobiles']) if (arr(v.accusation?.[k]).length !== 4) d.push(`!l'accusation doit proposer 4 ${k}`);
     return d;
   },
@@ -447,7 +453,7 @@ async function startGen(cfg) {
   try {
     const bible = await etape('bible', M.promptIntrigue(cfg, cad), 6000 + 1300 * n, x => setProg('bible', x), VERIF.bible(cfg, cad));
     setProg('bible', 1, true);
-    const plan = await etape('plan', M.promptPlan(cfg, cad, bible), 5000 + 1100 * n, x => setProg('plan', x), VERIF.plan(cfg, cad));
+    const plan = await etape('plan', M.promptPlan(cfg, cad, bible), 5000 + 1100 * n, x => setProg('plan', x), VERIF.plan(cfg, cad, bible));
     setProg('plan', 1, true);
     const groups = chunks(cfg.joueurs, 4), lens = groups.map(() => 0);
     const suite = await Promise.allSettled([
