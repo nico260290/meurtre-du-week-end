@@ -575,6 +575,7 @@ function rPrepa() {
     ${sc.cadre.lieu || sc.cadre.occasion ? `<p style="max-width:44em">${esc(sc.cadre.lieu)}${sc.cadre.lieu && sc.cadre.occasion ? '<br>' : ''}${esc(sc.cadre.occasion)}</p>` : ''}
     <p class="mute">${facts.map(esc).join(' · ')}</p>
     <p class="note">Rien sur cette page ne dévoile l'intrigue : l'organisateur peut la lire, même s'il joue.</p>
+    ${R ? `<div style="height:14px"></div>${multiCard(g)}` : ''}
 
     <h2 style="margin-top:36px">Le casting</h2>
     ${castHtml(sc)}
@@ -588,7 +589,7 @@ function rPrepa() {
     <tbody>${sc.persos.map(p => `<tr><td>${esc(p.joueur)}</td><td>${esc(p.nom)}</td><td>${esc(p.costume)}</td><td>${esc(p.accessoire)}</td></tr>`).join('')}</tbody></table>
 
     <h2 style="margin-top:40px">Le soir venu</h2>
-    ${multiCard(g)}
+    ${R ? '' : multiCard(g)}
     <div class="steps">
       <div><b>Le téléphone au centre</b>Chargé, son activé : il lit la narration, sonne à la fin de chaque acte et garde les indices.</div>
       ${g.multi ? `<div><b>Les fiches</b>Chacun lit la sienne sur son téléphone, sans la montrer. Ceux qui n'en ont pas la lisent sur celui-ci.</div>
@@ -1061,7 +1062,7 @@ function telSync() {
   const k = t ? `${t.gid}/${t.pid || ''}` : '';
   if (k === T.k) return;
   T.unsubs.forEach(u => { try { u(); } catch { } });
-  T.unsubs = []; T.k = k; T.key = ''; T.priv = null; clearTimeout(T.loadT);
+  T.unsubs = []; T.k = k; T.key = ''; T.priv = null; T.brouillon = null; clearTimeout(T.loadT);
   if (!t) { T.state = 'idle'; return; }
   if (R) { R.lier(t.gid, t.cle); if (t.pid) telSignal(); }
   if (T.gid !== t.gid || !T.pub) { T.gid = t.gid; T.pub = null; T.state = 'load'; T.lastPhase = null; T.lastActe = -1; T.notified = ''; }
@@ -1083,7 +1084,11 @@ function telChanged() { telEvents(); telRefresh(); }
 function telRefresh(force) {
   if (S.view !== 'tel') return;
   const k = telKey();
-  if (force || k !== T.key) { T.key = k; rTel(); $('#top-info').textContent = T.pub?.titre || ''; }
+  if (force || k !== T.key) {
+    const ecrit = document.activeElement?.id === 'v-why';
+    T.key = k; rTel();
+    if (ecrit) $('#v-why')?.focus({ preventScroll: true });
+    $('#top-info').textContent = T.pub?.titre || ''; }
   else telTick();
 }
 function telKey() {
@@ -1201,7 +1206,7 @@ function rTel() {
     } else if (T.tab === 'vote') {
       const st = telVoteState();
       if (st !== 'ok' && !telCanReply()) body = `<div class="note"><p><b>Ton téléphone ne peut pas envoyer de vote</b> : la page t'a été partagée en lecture seule.</p><p style="margin:0">Vote sur le téléphone de l'organisateur, il te le passera. En attendant, relis ta fiche et le dossier.</p></div>`;
-      else if (st === 'none' || T.voteEdit) body = voteForm(me, p, t.vote) + `<div class="row" style="margin-top:14px"><button class="btn" type="button" data-a="tel-vote">Envoyer mon vote</button></div><p class="mute small" style="margin-top:8px">Ton vote reste secret jusqu'à la révélation.</p>`;
+      else if (st === 'none' || T.voteEdit) body = voteForm(me, p, T.brouillon || t.vote) + `<div class="row" style="margin-top:14px"><button class="btn" type="button" data-a="tel-vote">Envoyer mon vote</button></div><p class="mute small" style="margin-top:8px">Ton vote reste secret jusqu'à la révélation.</p>`;
       else if (st === 'sent') body = `<div class="note"><p style="margin:0"><b>Vote envoyé.</b> En attente de l'organisateur…</p></div>`;
       else if (st === 'fail' && R) body = `<div class="note"><p><b>L'organisateur n'a pas encore reçu ton vote.</b> Son téléphone est peut-être en veille : garde cette page ouverte, le vote partira tout seul. Sinon, dis-lui ton choix en privé, il peut le saisir pour toi.</p><button class="btn ghost sm" type="button" data-a="tel-vote-retry">Renvoyer maintenant</button></div>`;
       else if (st === 'fail') body = `<div class="note"><p><b>Ton vote n'arrive pas jusqu'à l'organisateur.</b> Vote sur son téléphone : il te le passera.</p><button class="btn ghost sm" type="button" data-a="tel-vote-retry">Réessayer d'envoyer</button></div>`;
@@ -1364,7 +1369,7 @@ const A = {
   'tel-hide': () => { T.ficheOpen = false; telRefresh(true); window.scrollTo(0, 0); },
   'tel-vote': () => {
     const v = readVoteIn($('#tel')); if (!v) return;
-    S.tel.vote = v; T.voteEdit = false; T.voteFail = false; lsSave(); telSignal();
+    S.tel.vote = v; T.brouillon = null; T.voteEdit = false; T.voteFail = false; lsSave(); telSignal();
     clearTimeout(T.voteT);
     T.voteT = setTimeout(() => { if (telVoteState() === 'sent') { T.voteFail = true; telRefresh(); } }, 12000);
     telRefresh(true); window.scrollTo(0, 0);
@@ -1397,6 +1402,12 @@ document.addEventListener('click', e => {
   if (!b || b.disabled) return;
   const f = A[b.dataset.a];
   if (f) { e.preventDefault(); f(b, e); }
+});
+/* un vote en cours de saisie survit aux mises à jour de l'écran et aux allers-retours entre onglets */
+$('#tel').addEventListener('input', e => {
+  if (!/^v-/.test(e.target.name || e.target.id)) return;
+  const val = n => $(`#tel input[name=${n}]:checked`)?.value ?? null;
+  T.brouillon = { s: val('v-s'), m: val('v-m'), o: val('v-o'), why: $('#tel #v-why').value };
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ov').hidden) ovClose(false); });
 $('#home-btn').addEventListener('click', () => show('accueil'));
