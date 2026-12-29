@@ -102,7 +102,7 @@ window.MDW = (() => {
   const SCHEMA_INTRIGUE = `{
   "titre": "titre de l'enquête",
   "accroche": "une phrase d'ambiance",
-  "cadre": {"lieu": "", "date": "jour et heure fictifs", "occasion": "", "huis_clos": "pourquoi personne ne peut partir ni faire venir la police avant le matin"},
+  "cadre": {"lieu": "", "date": "jour et heure fictifs", "occasion": "", "huis_clos": "pourquoi personne ne peut partir ni faire venir la police avant le matin", "plan_des_lieux": "où se trouve chaque pièce utile, et ce qu'on voit ou entend de l'une à l'autre"},
   "victime": {"nom": "", "portrait": "portrait public en 2 phrases", "style_messages": "comment elle écrit ses messages (tics, ponctuation, signature)"},
   "crime": {"nature": "", "decouverte": "qui découvre quoi, où, à quelle heure", "faits_publics": "ce que tout le monde sait au début de l'enquête"},
   "personnages": [{"joueur": "prénom exact du joueur", "nom": "", "age": 0, "role": "métier ou place dans l'histoire", "lien_victime": "", "secret": "", "soupcon": "pourquoi on peut le soupçonner", "emploi_du_temps": "ses déplacements réels, avec heures", "alibi": "ce qui prouve qu'il est innocent, et qui ou quoi le prouve (vide pour le coupable)", "coupable": false}],
@@ -134,7 +134,7 @@ RÈGLES DE CONCEPTION
 4. Au moins ${mobiles} innocents ont un mobile aussi crédible que celui du coupable, en rapport direct avec le crime.
 5. Alibis. Choisis un créneau court pour le crime. Pendant ce créneau, une partie des innocents est réunie par petits groupes de 2 à 4 qui se couvrent. Mais au moins ${seuls} innocents étaient SEULS et ne peuvent pas le prouver eux-mêmes : une trace ou un témoin inattendu les disculpera plus tard (un relevé, un bruit reconnu, un objet déplacé, une personne qui les a vus sans le dire). Le coupable ne doit donc jamais être « le seul sans alibi ».
 6. Le coupable est trahi par des détails concrets et discrets, que d'autres personnages ont remarqués sans les comprendre (une heure qui ne colle pas, une odeur, une trace, un objet, une habitude, une connaissance qu'il ne devrait pas avoir). Prévois au moins 5 détails, vus par des personnages différents. Pas de preuve toute faite : ni photo ou film du coupable, ni initiales, ni nom, ni aveu écrit.
-7. Chronologie maîtresse précise à la minute près autour du crime : les déplacements de tous les personnages. Aucune heure ne se contredit.
+7. Chronologie maîtresse précise à la minute près autour du crime : les déplacements de tous les personnages. Aucune heure ne se contredit, et ce que chacun voit ou entend respecte le plan des lieux.
 8. Personnalisation : le nom de chaque personnage est un clin d'œil au prénom du joueur (Nicolas → Nicodème, Lola → Dolorès), et les noms sont tous bien différents. Utilise les traits fournis avec tendresse, jamais de façon blessante. Adapte chaque rôle à l'âge du joueur : un enfant joue un enfant ou un ado, avec un rôle simple et valorisant (souvent un témoin clé) ; un joueur âgé peut jouer un aïeul. Respecte le genre demandé.
 9. Le tableau "personnages" contient exactement ${n} entrées, une par joueur, avec le prénom du joueur recopié à l'identique.
 10. Sois dense : 35 mots au maximum par champ des personnages, 15 à 25 lignes de chronologie. Choisis vite une idée forte et tiens-t'y.
@@ -167,9 +167,10 @@ RÈGLES
 4. Milieu de partie : les alibis se confirment un par un, surtout grâce aux indices privés des autres. Au début du dernier acte, au moins 3 personnages doivent encore pouvoir être coupables.
 5. Dernier acte : la preuve décisive est INDIRECTE. C'est un détail concret (une trace, une mesure, une heure, une matière, un objet) qui ne désigne personne à lui seul : on ne comprend de qui il s'agit qu'en le rapprochant d'au moins 2 indices privés détenus par des joueurs différents. Aucun indice public du dernier acte ne donne le nom du coupable, ses initiales, son image ou une description qui suffit à le reconnaître.
 6. La chaîne de preuves compte 5 maillons ou plus, tenus par au moins 4 joueurs différents, et ne laisse aucun doute une fois tout réuni. Chaque innocent est disculpé par au moins un indice, public ou privé.
-7. Varie les documents : SMS, lettre, note, rapport, relevé, photo décrite, témoignage, objet. Un indice privé peut aussi être un souvenir.
-8. Accusation : 4 moyens et 4 mobiles plausibles et courts, dont exactement un vrai de chaque (indique son index de 0 à 3, placé au hasard). Aucun ne se repère à sa longueur ou à ses détails.
-9. Reste bref : 40 mots au maximum par description.
+7. Ce plan contient TOUS les détails qui trahissent le coupable (traces, odeurs, objets, mensonge repéré) : ceux de l'intrigue que tu ne places pas ici ne seront connus de personne.
+8. Varie les documents : SMS, lettre, note, rapport, relevé, photo décrite, témoignage, objet. Un indice privé peut aussi être un souvenir.
+9. Accusation : 4 moyens et 4 mobiles plausibles et courts, dont exactement un vrai de chaque (indique son index de 0 à 3, placé au hasard). Aucun ne se repère à sa longueur ou à ses détails.
+10. Reste bref : 40 mots au maximum par description.
 
 ${FORMAT}
 {
@@ -221,6 +222,7 @@ Pour chacun :
 - "indices_prives" : les indices privés prévus pour lui dans le plan, écrits en entier, avec le numéro de l'acte. Ce sont de vrais documents ou des souvenirs à la 2e personne, 25 à 80 mots, avec des détails précis (heure, lieu, objet). Aucun commentaire qui donne la conclusion.
 
 IMPORTANT : la fiche ne doit contenir NI ANNONCER aucun indice privé ou public du plan. Ce que le joueur apprendra plus tard, il ne le sait pas encore : pas de « tu te souviendras plus tard ».
+Ce qui trahit le coupable passe UNIQUEMENT par les indices du plan. Avant l'acte 1, personne ne doit pouvoir deviner : dans la fiche d'un innocent, ne dis sur le coupable que des faits neutres (« il a quitté le salon vers 21h40 »), exactement comme pour deux ou trois autres personnages. Jamais une trace sur lui, une odeur, un objet suspect, un comportement étrange ou un mensonge, même si l'intrigue dit que ce personnage l'a remarqué.
 
 ${FORMAT}
 {"personnages": [{"joueur": "prénom exact", "invitation": "", "costume": "", "accessoire": "", "presentation_publique": "", "fiche": {"qui_tu_es": "", "lien_victime": "", "ta_soiree": [{"heure": "", "action": ""}], "ce_que_tu_sais": [""], "ton_secret": "", "objectifs": [""], "a_cacher": "", "conseils_de_jeu": "", "version_officielle": "", "comment_t_en_sortir": ""}, "indices_prives": [{"acte": 1, ${INDICE.slice(1)}]}]}

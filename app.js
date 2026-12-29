@@ -382,10 +382,8 @@ function chunks(a, n) { const k = Math.ceil(a.length / n), size = Math.ceil(a.le
 
 /* ce que la page vérifie avant d'accepter chaque étape */
 const lui = (l, prenom) => arr(l).find(p => norm(p?.joueur) === norm(prenom)) || arr(l).find(p => same(p?.joueur, prenom));
-const nomsDe = (bible, nom) => {                       // les mots qui désignent ce personnage et aucun autre
-  const autres = new Set([...arr(bible.personnages), ...arr(bible.personnages_non_joues), bible.victime || {}].filter(p => !same(p.nom, nom)).flatMap(p => norm(p.nom).split(' ')));
-  return norm(nom).split(' ').filter(m => m.length > 3 && !autres.has(m));
-};
+/* ce qui désigne ce personnage à coup sûr : son nom entier ou son prénom (un nom de famille peut être un mot courant : Fougère, Tonnerre…) */
+const nomsDe = nom => { const m = norm(nom).split(' ').filter(x => !/^(m|mr|mme|mlle|le|la|les|l|de|du|dr|docteur|tonton|tata|tante|oncle|mamie|papi|papy|professeur|capitaine|commandant|lady|lord|baron|baronne|comte|comtesse|sir|miss|madame|monsieur|mademoiselle)$/.test(x)); return [norm(nom), m[0]].filter(x => x && x.length > 2); };
 const cite = (o, mots) => { const t = ` ${norm(JSON.stringify(o))} `; return mots.some(m => t.includes(` ${m} `)); };
 const VERIF = {
   bible: (cfg, cad) => v => {
@@ -410,7 +408,7 @@ const VERIF = {
     return cad.prives[j.prenom].filter(a => !pr.some(c => +c.acte === a)).map(a => `il manque l'indice privé de ${j.prenom} à l'acte ${a}`);
   }),
   deroule: (cfg, bible) => v => {
-    const d = [], A = M.DUREES[cfg.duree].actes, actes = arr(v.actes), mots = nomsDe(bible, bible.verite?.coupable);
+    const d = [], A = M.DUREES[cfg.duree].actes, actes = arr(v.actes), mots = nomsDe(bible.verite?.coupable);
     if (actes.length !== A) d.push(`!il faut exactement ${A} actes`);
     actes.forEach((a, i) => { if (!arr(a.indices_publics).length) d.push(`l'acte ${i + 1} n'a aucun indice public`); });
     if (!txt(v.solution?.recit) || !txt(v.introduction)) d.push('!il manque l\'introduction ou la solution');
