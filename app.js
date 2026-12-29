@@ -212,6 +212,7 @@ function rAccueil() {
       <p class="mute small">${esc(PHASE_TXT[g.phase] || '')} · ${g.sc.persos.length} joueurs · ${esc(tone)} · ${d.toLocaleDateString('fr-FR')}</p>
       <p>${esc(g.sc.accroche)}</p>
       <div class="row"><button class="btn sm" type="button" data-a="open" data-id="${esc(g.id)}">${g.phase === 'fin' ? 'Revoir' : 'Ouvrir'}</button>
+      ${R ? '' : `<button class="btn ghost sm" type="button" data-a="emporter" data-id="${esc(g.id)}">Jouer à plusieurs</button>`}
       <button class="btn ghost sm" type="button" data-a="del" data-id="${esc(g.id)}">Supprimer</button></div>
     </div>`;
   }).join('');
@@ -626,11 +627,11 @@ function siteCard(g) {
 const exportCard = g => `<div class="card mc on"><h3>Un téléphone par joueur, sans compte Claude</h3>
     <p>La partie se joue sur le site du jeu : vos invités ouvrent un simple lien, sans compte ni installation.</p>
     <ol>
-      <li><button class="btn sm" type="button" data-a="exporter">Copier l'enquête</button></li>
+      <li><button class="btn sm" type="button" data-a="exporter" data-id="${esc(g.id)}">Copier l'enquête</button></li>
       <li><a class="btn sm lk" href="${SITE}#coller" target="_blank" rel="noopener">Ouvrir le site du jeu</a></li>
       <li>Là-bas, touchez « Coller mon enquête », puis envoyez le lien à vos invités.</li>
     </ol>
-    <div id="exp" class="field" hidden><label for="exp-t">Copie automatique impossible : sélectionnez tout ce texte et copiez-le.</label><textarea id="exp-t" readonly></textarea></div>
+    <label class="field exp" hidden>Copie automatique impossible : sélectionnez tout ce texte et copiez-le.<textarea readonly></textarea></label>
     <p class="mute small" style="margin:0">Ce qui est copié est brouillé : vous ne risquez pas de lire la solution.</p></div>`;
 function multiCard(g) {
   return R ? siteCard(g) : exportCard(g) + claudeCard(g);
@@ -1302,10 +1303,17 @@ const A = {
   'ov-close': () => ovClose(false),
 
   /* site du jeu : récupérer une enquête écrite dans Claude, envoyer le lien */
-  exporter: async () => {
-    const t = exporter(G());
+  emporter: b => {
+    const g = S.games[b.dataset.id]; if (!g) return;
+    $('#ov-box').innerHTML = `<p class="mute" style="margin:0">${esc(g.sc.titre)}</p>${exportCard(g)}
+      ${g.phase === 'prepa' ? '' : '<p class="mute small" style="margin:0">Sur le site, la partie reprend du début. Celle d\'ici ne change pas.</p>'}
+      <div class="bot"><button class="btn ghost" type="button" data-a="ov-close">Fermer</button></div>`;
+    $('#ov').hidden = false; $('#ov').scrollTop = 0; document.body.style.overflow = 'hidden';
+  },
+  exporter: async b => {
+    const t = exporter(S.games[b.dataset.id]), box = b.closest('.mc').querySelector('.exp'), ta = box.querySelector('textarea');
     try { await navigator.clipboard.writeText(t); toast('Enquête copiée : ouvrez maintenant le site du jeu'); }
-    catch { $('#exp').hidden = false; $('#exp-t').value = t; $('#exp-t').focus(); $('#exp-t').select(); }
+    catch { box.hidden = false; ta.value = t; ta.focus(); ta.select(); }
   },
   coller: async () => {
     $('#coller').hidden = false; $('#coller-err').textContent = '';
