@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="fr" data-mode="site">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Meurtre du Week-end</title>
+<meta name="description" content="Une murder party où chacun joue sur son téléphone, sans compte ni installation.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1d0a10">
+<meta property="og:title" content="Le Meurtre du Week-end">
+<meta property="og:description" content="Ouvre ce lien sur ton téléphone et touche ton prénom.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d0a10'/%3E%3Ccircle cx='43' cy='43' r='23' fill='none' stroke='%23ffc928' stroke-width='9'/%3E%3Cpath d='M60 60 80 80' stroke='%23ffc928' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Work+Sans:wght@400;500;600;700&family=Special+Elite&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d0a10;--bg2:#2b0f18;--bg3:#3a1520;--line:#5a2633;--ink:#f6ece0;--mute:#cbb3a6;--paper:#efe4cf;--pink:#1f1a16;--acc:#ffc928;--acc2:#e0a800;--red:#e0485a;--ok:#8fd19e;
+--serif:"DM Serif Display",Georgia,serif;--sans:"Work Sans",system-ui,sans-serif;--type:"Special Elite","Courier New",monospace;--hand:"Caveat","Segoe Print",cursive}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(36px,6vw,56px)}h2{font-size:clamp(28px,4vw,40px)}h3{font-size:22px}
+p{margin:0 0 .8em}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding-block:clamp(24px,4vw,48px)}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:46px;padding:10px 20px;border-radius:999px;border:2px solid var(--acc);background:var(--acc);color:#1d0a10;font-weight:700;font-size:16px}
+.btn:hover{background:#ffd75a}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--acc)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{min-height:38px;padding:6px 14px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--acc);text-decoration:underline;padding:8px 4px;min-height:44px}
+
+/* barre du haut */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:56px}
+.brand{font-family:var(--serif);font-size:20px;background:none;border:0;padding:0;color:var(--ink);min-height:44px}
+.top .sp{flex:1}
+
+/* accueil */
+.hero{position:relative;min-height:min(78vh,720px);display:grid;align-items:end;overflow:hidden;background:#12060a}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,#12060a99 62%,#12060ae6 100%);pointer-events:none}
+.hero .wrap,.tape{z-index:1}
+.hero .wrap{position:relative;padding-bottom:clamp(64px,10vw,110px);padding-top:120px;width:100%}
+.hero h1{max-width:12ch;text-shadow:0 2px 24px #0008}
+.hero p.lead{font-size:clamp(17px,2vw,20px);max-width:34em;text-shadow:0 1px 12px #000a}
+.tape{position:absolute;left:-5%;right:-5%;bottom:18px;height:36px;background:var(--acc);color:#1d0a10;transform:rotate(-2deg);display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-weight:700;font-size:14px;box-shadow:0 4px 18px #0007}
+.tape span{flex:none;padding-inline:18px}
+.saved{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin-bottom:.2em}
+.steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:10px}
+.steps div{border-top:3px solid var(--acc);padding-top:12px}
+.steps b{display:block;font-family:var(--serif);font-weight:400;font-size:22px;margin-bottom:4px}
+
+/* formulaire */
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=text],input[type=number],select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+textarea{min-height:84px;resize:vertical}
+.field{margin-bottom:18px}
+.players{display:grid;gap:10px}
+.pl{display:grid;grid-template-columns:minmax(0,1.3fr) 82px minmax(0,1fr) minmax(0,2fr) 44px;gap:8px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.pl .x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:20px;line-height:1}
+.pl .x:hover{border-color:var(--red);color:var(--red)}
+.plh{display:grid;grid-template-columns:minmax(0,1.3fr) 82px minmax(0,1fr) minmax(0,2fr) 44px;gap:8px;padding:0 11px;font-size:13px;color:var(--mute)}
+@media(max-width:700px){.plh{display:none}.pl{grid-template-columns:minmax(0,1fr) 82px 44px}.pl .g{grid-column:1/3}.pl .t{grid-column:1/-1;grid-row:3}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;font-weight:500}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);cursor:pointer}
+.chips input:checked+span{background:var(--acc);border-color:var(--acc);color:#1d0a10;font-weight:700}
+.chips input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.chips span small{margin-left:6px;opacity:.75;font-size:13px}
+.tone{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:700px){.tone{grid-template-columns:minmax(0,1fr)}}
+.note{background:var(--bg3);border-radius:12px;padding:12px 14px;font-size:15px}
+.err{color:#ffb3bd;font-weight:600}
+
+/* génération */
+.gen{min-height:70vh;display:grid;place-items:center;text-align:center}
+.bars{display:grid;gap:14px;max-width:520px;margin:24px auto;text-align:left}
+.bar{height:12px;border-radius:999px;background:var(--bg3);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .6s}
+.quill{font-family:var(--hand);font-size:28px;color:var(--acc);min-height:42px}
+
+/* papier et indices */
+.docs{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));align-items:start}
+.doc{background:var(--paper);color:var(--pink);border-radius:4px;padding:18px 20px 20px;box-shadow:0 10px 24px #0007,0 1px 0 #fff8 inset;position:relative}
+.doc:nth-child(2n){transform:rotate(.6deg)}.doc:nth-child(3n){transform:rotate(-.5deg)}
+.doc .kind{font-size:13px;color:#7a5a4c;font-weight:600;margin-bottom:2px}
+.doc h4{font-family:var(--serif);font-weight:400;font-size:22px;margin:0 0 8px;line-height:1.1}
+.doc .by{font-size:14px;color:#6b5546;margin-top:10px;font-style:italic}
+.doc .body{white-space:pre-line}
+.doc.rapport .body,.doc.releve .body{font-family:var(--type);font-size:15px;line-height:1.5}
+.doc.releve .body{font-size:14px}
+.doc.lettre .body,.doc.note .body{font-family:var(--hand);font-size:23px;line-height:1.25;color:#173a6b}
+.doc.note{background:#fff3a8}
+.doc.temoignage .body{font-family:var(--serif);font-size:20px;line-height:1.3}
+.doc.objet,.doc.photo{background:#e7dcc6;border:2px dashed #b49a78}
+.doc.photo .body{font-style:italic}
+.doc .tag{position:absolute;top:-12px;right:14px;background:var(--acc);color:#1d0a10;font-size:13px;font-weight:700;padding:3px 10px;border-radius:4px}
+.doc.sms{background:#121417;color:#eef0f3;border-radius:22px;border:6px solid #2a2d33;padding:16px}
+.doc.sms .kind{color:#9aa3ad}
+.doc.sms h4{color:#fff;font-family:var(--sans);font-weight:700;font-size:17px}
+.bub{max-width:85%;margin:8px 0;padding:8px 12px;border-radius:16px;background:#2a2f37;font-size:15px}
+.bub.me{margin-left:auto;background:#1f6f4a}
+.bub small{display:block;font-size:13px;color:#b9c2cc;margin-bottom:2px}
+.doc .new{position:absolute;top:-12px;left:14px;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:3px 10px;border-radius:4px}
+
+/* fiche */
+.fiche{background:var(--paper);color:var(--pink);border-radius:6px;padding:22px clamp(16px,4vw,32px);box-shadow:0 14px 40px #000a;max-width:760px;margin:0 auto}
+.fiche h2{color:#2b0f18;margin-bottom:.1em}
+.fiche h3{font-size:19px;color:#6b1d2b;margin:18px 0 6px}
+.fiche ul{margin:0;padding-left:20px}
+.fiche li{margin:4px 0}
+.fiche .secret{background:#2b0f18;color:var(--paper);border-radius:8px;padding:12px 14px}
+.fiche .secret h3{color:var(--acc);margin-top:0}
+.fiche .guilty{background:var(--red);color:#fff;border-radius:8px;padding:14px;margin:14px 0}
+.fiche .guilty h3{color:#fff;margin-top:0;font-size:24px}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.tl b{font-family:var(--type);font-weight:400;color:#6b1d2b;white-space:nowrap}
+.stamp{display:inline-block;border:3px solid #6b1d2b;color:#6b1d2b;padding:2px 10px;font-weight:700;transform:rotate(-3deg);border-radius:4px;font-size:14px}
+
+/* superposition « passe le téléphone » */
+.ov{position:fixed;inset:0;z-index:20;background:#12060a;overflow:auto;padding:max(16px,3vw)}
+.ov .box{max-width:780px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.ov .pass{text-align:center}
+.ov .pass h2{font-size:clamp(34px,7vw,60px)}
+.ov .bot{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding-bottom:20px}
+
+/* jeu */
+.acthead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+@media(max-width:640px){.acthead{grid-template-columns:minmax(0,1fr)}}
+.timer{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:10px 16px;text-align:center}
+.timer .t{font-family:var(--type);font-size:44px;line-height:1;color:var(--acc)}
+.timer.over .t{color:var(--red)}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:18px 0}
+.tabs button{flex:none;min-height:46px;padding:8px 16px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.narr{background:var(--bg2);border-left:4px solid var(--acc);border-radius:0 12px 12px 0;padding:16px 18px;font-size:18px;white-space:pre-line}
+.narr .row{margin-top:10px}
+.privs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.priv{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.priv.done{opacity:.6}
+.cast{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.cast .card p{margin:.3em 0 0}
+.who{font-size:14px;color:var(--acc);font-weight:600}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--bg3);border:1px solid var(--line)}
+.dots i.on{background:var(--acc);border-color:var(--acc)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
+
+/* vote et fin */
+.opts{display:grid;gap:8px}
+.opts label{display:flex;gap:10px;align-items:center;margin:0;font-weight:500;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--acc)}
+.tally{display:grid;gap:8px}
+.tally .r{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 2em;gap:10px;align-items:center}
+.tally .b{height:22px;background:var(--bg3);border-radius:6px;overflow:hidden}
+.tally .b i{display:block;height:100%;background:var(--mute)}
+.tally .r.hit .b i{background:var(--acc)}
+.reveal{text-align:center;padding:30px 0}
+.reveal .big{font-family:var(--serif);font-size:clamp(40px,8vw,72px);color:var(--acc);line-height:1}
+.score{display:grid;gap:6px}
+.score .r{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;background:var(--bg2);border-radius:10px;padding:10px 14px;align-items:center}
+.score .r.top{background:var(--acc);color:#1d0a10;font-weight:700}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+/* plusieurs téléphones */
+.join{display:grid;gap:10px;margin-top:24px;max-width:560px}
+.join .card{background:rgba(43,15,24,.94);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
+.join .card h3{margin:0}
+.code{font-family:var(--type);letter-spacing:.14em;color:var(--acc)}
+.mc{margin:6px 0 22px}
+.mc.on{border-color:var(--acc)}
+.mc ol{padding-left:1.3em;margin:.4em 0 1em}
+.mc li{margin:.3em 0}
+.priv.ok{border-color:var(--ok)}
+.okt{color:var(--ok)}
+.pip{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-left:7px;vertical-align:middle}
+#tel .timer{padding:8px 14px}
+@media(max-width:640px){#tel .acthead{grid-template-columns:minmax(0,1fr) auto;align-items:center}#tel .timer .t{font-size:30px}}
+.reveal-btn{width:100%;min-height:140px;font-size:20px;border-radius:18px;margin:8px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;background:var(--acc);color:#1d0a10;font-weight:700;padding:10px 18px;border-radius:999px;z-index:40;box-shadow:0 6px 20px #0008}
+/* dans Claude (c-only) ou sur le site du jeu (s-only) */
+html[data-mode=site] .c-only,html:not([data-mode=site]) .s-only{display:none!important}
+.coller{margin-top:20px;max-width:560px;background:rgba(43,15,24,.94)}
+.lk{display:inline-flex;align-items:center;text-decoration:none}
+.mc li:has(.btn){margin:.6em 0}
+.net{position:fixed;left:0;right:0;top:0;z-index:50;background:var(--red);color:#fff;font-weight:600;text-align:center;padding:10px 16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.doc{transform:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top" id="topbar" hidden>
+  <div class="wrap">
+    <button class="brand" id="home-btn" type="button">Le Meurtre du Week-end</button>
+    <span class="sp"></span>
+    <span class="mute small" id="top-info"></span>
+  </div>
+</header>
+
+<!-- Accueil -->
+<main id="v-accueil" class="view">
+  <section class="hero">
+    <svg viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43121f"/><stop offset="1" stop-color="#140509"/></linearGradient>
+        <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b0910"/><stop offset="1" stop-color="#0b0306"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffc928" stop-opacity=".55"/><stop offset="1" stop-color="#ffc928" stop-opacity="0"/></radialGradient>
+        <linearGradient id="coat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd84d"/><stop offset="1" stop-color="#d99e00"/></linearGradient>
+        <pattern id="rain" width="46" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
+          <line x1="8" y1="0" x2="8" y2="26" stroke="#f6ece0" stroke-opacity=".16" stroke-width="1.4"/>
+          <line x1="31" y1="44" x2="31" y2="76" stroke="#f6ece0" stroke-opacity=".1" stroke-width="1.2"/>
+        </pattern>
+      </defs>
+      <rect width="1200" height="640" fill="url(#sky)"/>
+      <circle cx="960" cy="118" r="52" fill="#f3e3c8" opacity=".85"/>
+      <circle cx="944" cy="108" r="52" fill="#43121f" opacity=".35"/>
+      <path d="M760 132c40-30 120-34 160-10 30-26 100-30 140 0 50-6 90 20 100 44H730c-6-14 10-30 30-34z" fill="#2a0b14" opacity=".9"/>
+      <path d="M0 400c120-60 260-80 400-56s260 10 380-30 300-40 420 10v316H0z" fill="#22090f"/>
+      <!-- cèdre -->
+      <rect x="236" y="330" width="22" height="190" fill="#0d0407"/>
+      <path d="M120 360c40-30 120-44 220-30 40 6 70 18 90 30-60 12-250 18-310 0z" fill="#170609"/>
+      <path d="M150 300c40-26 110-36 190-24 30 6 56 14 70 24-56 12-210 14-260 0z" fill="#1b070c"/>
+      <path d="M176 244c34-22 92-30 154-20 24 4 44 12 56 20-48 10-170 12-210 0z" fill="#20080e"/>
+      <path d="M206 194c26-16 70-22 112-14 18 4 32 8 40 14-36 8-120 10-152 0z" fill="#25090f"/>
+      <!-- manoir -->
+      <g>
+        <rect x="430" y="270" width="420" height="250" fill="#10050a"/>
+        <path d="M410 272 640 150 870 272z" fill="#0c0307"/>
+        <path d="M640 150 870 272H850L640 162z" fill="#2a0e17"/>
+        <rect x="520" y="170" width="26" height="70" fill="#0c0307"/>
+        <rect x="730" y="176" width="26" height="64" fill="#0c0307"/>
+        <rect x="850" y="320" width="210" height="200" fill="#0e0408"/>
+        <path d="M838 322 955 252 1072 322z" fill="#0a0306"/>
+        <path d="M955 252 1072 322h-16L955 262z" fill="#28101a"/>
+        <g fill="#2c1019">
+          <rect x="465" y="300" width="34" height="52" rx="16"/><rect x="535" y="300" width="34" height="52" rx="16"/><rect x="711" y="300" width="34" height="52" rx="16"/><rect x="781" y="300" width="34" height="52" rx="16"/>
+          <rect x="465" y="400" width="34" height="52" rx="16"/><rect x="535" y="400" width="34" height="52" rx="16"/><rect x="781" y="400" width="34" height="52" rx="16"/>
+          <rect x="880" y="360" width="34" height="50" rx="16"/><rect x="1000" y="360" width="34" height="50" rx="16"/><rect x="1000" y="440" width="34" height="50" rx="16"/>
+        </g>
+        <circle cx="957" cy="465" r="90" fill="url(#glow)"/>
+        <rect x="940" y="440" width="34" height="50" rx="16" fill="#ffc928"/>
+        <rect x="955" y="440" width="3" height="50" fill="#a87600"/>
+        <circle cx="728" cy="426" r="60" fill="url(#glow)" opacity=".6"/>
+        <rect x="711" y="400" width="34" height="52" rx="16" fill="#f0b21e" opacity=".75"/>
+        <path d="M612 520v-74a28 28 0 0 1 56 0v74z" fill="#1d0a10"/>
+        <rect x="596" y="518" width="88" height="10" fill="#22090f"/>
+      </g>
+      <path d="M0 520c200-16 420-20 640-8s420 10 560-6v134H0z" fill="url(#lawn)"/>
+      <!-- silhouette en ciré jaune -->
+      <g transform="translate(330 470)">
+        <ellipse cx="18" cy="74" rx="34" ry="7" fill="#050103" opacity=".7"/>
+        <path d="M18 0c-14 0-22 12-22 24 0 6 2 10 4 13L-8 72h52L34 37c2-3 4-7 4-13C38 12 31 0 18 0z" fill="url(#coat)"/>
+        <path d="M18 8c-8 0-13 7-13 15s6 12 13 12 13-4 13-12S26 8 18 8z" fill="#1a0a0d"/>
+        <path d="M24 38 34 72h10L34 37z" fill="#b07c00"/>
+      </g>
+      <rect width="1200" height="640" fill="url(#rain)"/>
+    </svg>
+    <div class="wrap">
+      <h1>Le Meurtre du Week-end</h1>
+      <p class="lead c-only">Une murder party écrite sur mesure pour vos invités : leur nombre, leur âge, leurs petites manies. Le téléphone fait le maître du jeu.</p>
+      <p class="lead s-only">Une murder party où chacun joue sur son téléphone : fiche secrète, indices privés, vote. Pas de compte, rien à installer. Vous êtes invité ? Ouvrez simplement le lien qu'on vous a envoyé.</p>
+      <div class="row">
+        <button class="btn c-only" id="new-btn" type="button">Créer une enquête</button>
+        <button class="btn s-only" type="button" data-a="coller">Coller mon enquête</button>
+        <button class="btn ghost s-only" type="button" data-a="new">Essayer la démonstration</button>
+        <button class="btn ghost" id="resume-btn" type="button" hidden>Reprendre la partie</button>
+      </div>
+      <div class="card coller s-only" id="coller" hidden>
+        <label for="coller-t">Votre enquête, copiée depuis Claude</label>
+        <textarea id="coller-t" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MDW1.…"></textarea>
+        <p class="err" id="coller-err" role="alert" style="margin:8px 0 0"></p>
+        <div class="row" style="margin-top:12px"><button class="btn sm" type="button" data-a="coller">Coller mon enquête</button><button class="btn ghost sm" type="button" data-a="coller-ok">Ouvrir ce texte</button></div>
+      </div>
+      <div class="join" id="join" hidden></div>
+    </div>
+    <div class="tape" aria-hidden="true"><span>SCÈNE DE CRIME · NE PAS FRANCHIR</span><span>SCÈNE DE CRIME · NE PAS FRANCHIR</span><span>SCÈNE DE CRIME · NE PAS FRANCHIR</span><span>SCÈNE DE CRIME · NE PAS FRANCHIR</span><span>SCÈNE DE CRIME · NE PAS FRANCHIR</span></div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <div id="saved-wrap" hidden>
+        <h2>Vos enquêtes</h2>
+        <div class="saved" id="saved"></div>
+        <div style="height:36px"></div>
+      </div>
+      <h2>Comment ça marche</h2>
+      <div class="steps s-only">
+        <div><b>L'enquête vient de Claude</b>L'organisateur la fait écrire sur mesure dans Claude, puis la colle ici. Il est le seul à avoir besoin d'un compte.</div>
+        <div><b>Un lien pour les invités</b>Chacun l'ouvre sur son téléphone et touche son prénom. Il reçoit sa tenue, puis sa fiche secrète.</div>
+        <div><b>Des actes minutés</b>Indices publics pour tous, indices privés pour certains : à chacun de choisir ce qu'il raconte.</div>
+        <div><b>Accusation et révélation</b>Vote secret, solution dévoilée en même temps sur tous les téléphones, scores.</div>
+      </div>
+      <div class="steps c-only">
+        <div><b>Vous décrivez le groupe</b>De 3 à 12 joueurs, leur âge, un trait de chacun, un décor. Le ton s'adapte au plus jeune.</div>
+        <div><b>Claude écrit l'enquête</b>Une intrigue originale, des personnages taillés pour chacun, des invitations à envoyer.</div>
+        <div><b>Un téléphone, ou chacun le sien</b>On se passe le téléphone, ou chacun reçoit sa fiche secrète et ses indices sur le sien. Puis les actes s'enchaînent, minuteur compris.</div>
+        <div><b>Accusation et révélation</b>Vote secret, solution lue à voix haute, scores. Personne ne connaît le coupable à l'avance, pas même l'organisateur.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Configuration -->
+<main id="v-config" class="view" hidden>
+  <section class="band">
+    <div class="wrap">
+      <h2>Votre groupe</h2>
+      <p class="mute">Un personnage par joueur. Le trait ou l'anecdote sert à personnaliser l'histoire : un métier, une passion, une manie, une blague récurrente.</p>
+      <form id="cfg-form" novalidate>
+        <div class="plh" aria-hidden="true"><span>Prénom</span><span>Âge</span><span>Personnage</span><span>Trait ou anecdote (facultatif)</span><span></span></div>
+        <div class="players" id="players"></div>
+        <p class="small mute" id="ex-note" style="margin-top:8px">Exemple de groupe : remplacez-le par vos invités.</p>
+        <div class="row" style="margin:10px 0 28px">
+          <button class="btn ghost sm" id="add-pl" type="button">Ajouter un joueur</button>
+          <span class="mute small" id="pl-count"></span>
+        </div>
+
+        <div class="c-only">
+        <h3>Le ton</h3>
+        <div class="tone field">
+          <div>
+            <label for="cfg-ton">Public</label>
+            <select id="cfg-ton"></select>
+          </div>
+          <div class="note" id="ton-note"></div>
+        </div>
+
+        <h3>Le décor</h3>
+        <div class="chips field" id="decors" role="radiogroup" aria-label="Décor"></div>
+        <div class="field">
+          <label for="cfg-details">Détails à glisser dans l'histoire (facultatif)</label>
+          <textarea id="cfg-details" placeholder="On fête les 40 ans de Hugo ; Paul adore les dinosaures ; la maison a une cave à vin…"></textarea>
+        </div>
+
+        <h3>La partie</h3>
+        <div class="tone field">
+          <div>
+            <label for="cfg-duree">Durée</label>
+            <select id="cfg-duree"></select>
+          </div>
+          <div>
+            <label for="cfg-mode">Le coupable</label>
+            <select id="cfg-mode">
+              <option value="joueur">Est l'un des joueurs (il le sait et doit mentir)</option>
+              <option value="pnj">N'est pas joué : tout le monde enquête</option>
+            </select>
+          </div>
+        </div>
+
+        </div>
+        <p class="err" id="cfg-err" role="alert"></p>
+        <div class="row">
+          <button class="btn c-only" id="gen-btn" type="submit">Écrire notre enquête</button>
+          <button class="btn ghost" id="demo-btn" type="button">Jouer l'enquête de démonstration</button>
+        </div>
+        <p class="small mute s-only" style="margin-top:10px">L'enquête de démonstration (« La Larme bleue », dès 8 ans) se joue de 4 à 6 joueurs. Pour une histoire écrite sur mesure, l'organisateur la crée dans Claude, puis la colle ici.</p>
+        <p class="small mute c-only" style="margin-top:10px">L'écriture prend quelques minutes : gardez la page ouverte. L'enquête de démonstration (« La Larme bleue », dès 8 ans) se joue de 4 à 6 joueurs, tout de suite.</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- Génération -->
+<main id="v-gen" class="view" hidden>
+  <section class="band gen">
+    <div class="wrap">
+      <h2>Claude écrit votre enquête</h2>
+      <p class="mute">Rien ne s'affiche avant la fin : l'organisateur joue aussi, il ne doit rien voir.</p>
+      <div class="bars" id="bars"></div>
+      <p class="quill" id="quill"></p>
+      <p class="err" id="gen-err" role="alert"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn ghost" id="gen-cancel" type="button">Annuler</button>
+        <button class="btn" id="gen-retry" type="button" hidden>Réessayer</button>
+        <button class="btn" id="gen-demo" type="button" hidden>Jouer l'enquête de démonstration</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Préparation -->
+<main id="v-prepa" class="view" hidden>
+  <section class="band"><div class="wrap" id="prepa"></div></section>
+</main>
+
+<!-- Jeu -->
+<main id="v-jeu" class="view" hidden>
+  <section class="band"><div class="wrap" id="jeu"></div></section>
+</main>
+
+<!-- Vote -->
+<main id="v-vote" class="view" hidden>
+  <section class="band"><div class="wrap" id="vote"></div></section>
+</main>
+
+<!-- Téléphone d'un joueur -->
+<main id="v-tel" class="view" hidden>
+  <section class="band"><div class="wrap" id="tel"></div></section>
+</main>
+
+<!-- Révélation -->
+<main id="v-fin" class="view" hidden>
+  <section class="band"><div class="wrap" id="fin"></div></section>
+</main>
+
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true"><div class="box" id="ov-box"></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="net" id="net" hidden role="status">Connexion perdue. On réessaie tout seul…</div>
+
+<script src="contenu.js"></script>
+<script src="mqtt.min.js"></script>
+<script src="relais.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
